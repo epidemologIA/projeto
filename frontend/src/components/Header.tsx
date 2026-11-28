@@ -1,19 +1,11 @@
 import { Link, NavLink } from 'react-router-dom'
 import { MARCA } from '../config'
-import { COR } from '../tema'
 
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2.5" aria-label={`${MARCA.nome} — início`}>
-      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden>
-        <circle cx="16" cy="16" r="13" fill="none" stroke={COR.destaque} strokeWidth="2.2" />
-        <circle cx="16" cy="16" r="7.5" fill="none" stroke={COR.destaque} strokeOpacity=".45" strokeWidth="2" />
-        <circle cx="16" cy="16" r="3" fill={COR.destaque} />
-      </svg>
-      <span className="text-[20px] font-bold tracking-[0.02em]">
-        {MARCA.nome.replace(/IA$/, '')}
-        <span className="text-accent-text">IA</span>
-      </span>
+    <Link to="/" className="flex items-center" aria-label={`${MARCA.nome} — início`}>
+      {/* logo sem fundo (public/logo.png), exibida sobre o fundo do site */}
+      <img src="/logo.png" alt={MARCA.nome} className="h-10 w-auto select-none" draggable={false} />
     </Link>
   )
 }
