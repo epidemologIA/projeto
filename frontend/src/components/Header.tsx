@@ -50,7 +50,24 @@ function MenuWhatsApp() {
         </svg>
       </button>
       {aberto && (
-        <div role="menu" className="painel absolute right-0 top-full mt-2 w-56 overflow-hidden p-1.5">
+        <div role="menu" className="painel absolute right-0 top-full mt-2 w-60 overflow-hidden p-1.5">
+          <a
+            role="menuitem"
+            href={MARCA.whatsapp}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setAberto(false)}
+            className="block rounded-md px-3 py-2.5 hover:bg-white/8"
+          >
+            <div className="flex items-center gap-1.5 text-[14px] font-medium text-accent-text">
+              Conversar no WhatsApp
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+                <path d="M7 17 17 7M8 7h9v9" />
+              </svg>
+            </div>
+            <div className="text-[12px] text-muted">Tire dúvidas e receba alertas pelo chat</div>
+          </a>
+          <div className="mx-3 my-1 border-t border-white/10" />
           <Link role="menuitem" to="/whatsapp/cadastro" className="block rounded-md px-3 py-2.5 hover:bg-white/8">
             <div className="text-[14px] font-medium">Cadastrar</div>
             <div className="text-[12px] text-muted">Receba alertas da sua região</div>
