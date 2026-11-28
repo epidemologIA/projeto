@@ -5,6 +5,7 @@ from ..previsoes import ModeloIndisponivelError
 from .common import ConflitoError, DadosInvalidosError
 from .doencas import ns as doencas_ns
 from .farmacias import ns as farmacias_ns
+from .mapa import ns as mapa_ns
 from .medicamentos import ns as medicamentos_ns
 from .previsoes import ns as previsoes_ns
 from .relatorios import ns as relatorios_ns
@@ -28,6 +29,7 @@ for namespace in (
     doencas_ns,
     medicamentos_ns,
     previsoes_ns,
+    mapa_ns,
     relatorios_ns,
 ):
     api.add_namespace(namespace)

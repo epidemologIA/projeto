@@ -2,12 +2,12 @@ import 'leaflet/dist/leaflet.css'
 
 import type { Feature, Geometry } from 'geojson'
 import L, { type PathOptions } from 'leaflet'
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GeoJSON, MapContainer, Pane, Polygon, TileLayer, useMap, ZoomControl } from 'react-leaflet'
 import { useSearchParams } from 'react-router-dom'
 import { GraficoSerie } from '../components/Grafico'
-import { Abas, Linha } from '../components/ui'
-import { DOENCAS, type Doenca } from '../config'
+import { Abas } from '../components/ui'
+import { ApiError, mapaApi, type EmCalculo, type InfoMapa, type NiveisSemana, type PrevisaoRegiao } from '../lib/api'
 import {
   estados as listarEstados,
   malhaBrasil,
@@ -17,25 +17,13 @@ import {
   type EstadoInfo,
   type Malha,
 } from '../lib/geo'
-import {
-  ANO_ATUAL,
-  ANOS,
-  formatarPct,
-  nivel,
-  NIVEIS,
-  rotuloSemana,
-  serie,
-  serieReferencia,
-  sinais,
-  ultimaSemana,
-  variacao,
-} from '../lib/risco'
 import { ufDoVisitante } from '../lib/localizacao'
+import { NIVEIS, nivelInfo, rotuloSemana, SEM_DADOS, type Nivel } from '../lib/risco'
 import { alfa, COR } from '../tema'
 
 type Aba = 'geral' | 'serie' | 'ranking'
 interface Regiao {
-  id: string
+  id: string // codarea do IBGE: 2 dígitos (UF) ou 7 dígitos (município)
   nome: string
 }
 
@@ -45,6 +33,7 @@ const TILE_ATTR = 'Imagens &copy; Esri, Maxar, Earthstar Geographics'
 const RENDERER = L.canvas({ padding: 0.3, tolerance: 2 })
 const RENDERER_MASCARA = L.canvas({ padding: 0.3, pane: 'mascara' })
 const LIMITE_RANKING = 60
+const SOMBRA = '0 0 0 1px rgba(255,255,255,.28)'
 
 // Só o Brasil: o mapa não sai deste retângulo e os tiles só são pedidos dentro dele.
 const LIMITES_BRASIL = L.latLngBounds([-34.8, -75.0], [6.5, -28.6])
@@ -60,14 +49,19 @@ const MUNDO: L.LatLngTuple[] = [
 type Base = 'satelite' | 'simples'
 const CHAVE_BASE = 'epidemia:mapa-base'
 
+/** Município do IBGE (7 dígitos) → código de 6 dígitos usado pelo modelo. */
+const mun6De = (codarea: string) => Number(codarea.slice(0, 6))
+
+type Resposta<C> = NiveisSemana<C> | EmCalculo
+const emCalculo = <C,>(r: Resposta<C> | null): r is EmCalculo => !!r && 'calculando' in r
+
 export default function Mapa() {
   const [params, setParams] = useSearchParams()
-  const doenca = (params.get('doenca') as Doenca) in DOENCAS ? (params.get('doenca') as Doenca) : 'dengue'
   const uf = params.get('uf') ?? ''
 
-  const [ano, setAno] = useState(ANO_ATUAL)
-  const [semana, setSemana] = useState(() => ultimaSemana(ANO_ATUAL))
-  const [anosComp, setAnosComp] = useState(3)
+  const [info, setInfo] = useState<InfoMapa | null>(null)
+  const [erroApi, setErroApi] = useState('')
+  const [idx, setIdx] = useState(-1) // posição na linha do tempo (semanas observadas + previsão)
   const [tocando, setTocando] = useState(false)
   const [aba, setAba] = useState<Aba>('geral')
   const [municipioSel, setMunicipioSel] = useState<Regiao | null>(null)
@@ -83,7 +77,93 @@ export default function Mapa() {
   const [erroGeo, setErroGeo] = useState(false)
   const [mascara, setMascara] = useState<L.LatLngTuple[][] | null>(null)
 
-  const ultima = ultimaSemana(ano)
+  const [nivUF, setNivUF] = useState<Resposta<string> | null>(null)
+  const [nivMun, setNivMun] = useState<Resposta<number> | null>(null)
+
+  // ---- semanas disponíveis (e andamento da previsão) ----
+  useEffect(() => {
+    let ativo = true
+    let timer: ReturnType<typeof setTimeout>
+    const carregar = () =>
+      mapaApi
+        .info()
+        .then((i) => {
+          if (!ativo) return
+          setInfo(i)
+          setErroApi('')
+          if (!i.previsao.pronta && !i.previsao.erro) timer = setTimeout(carregar, 5000)
+        })
+        .catch((e) => {
+          if (!ativo) return
+          setErroApi(e instanceof ApiError ? e.message : 'Erro ao carregar o mapa.')
+          timer = setTimeout(carregar, 8000)
+        })
+    carregar()
+    return () => {
+      ativo = false
+      clearTimeout(timer)
+    }
+  }, [])
+
+  const linhaTempo = useMemo(() => (info ? [...info.semanas, info.semana_previsao] : []), [info])
+  const iPrevisao = linhaTempo.length - 1
+  // abre na próxima semana (previsão) se ela já estiver pronta; senão, na última semana observada
+  useEffect(() => {
+    if (info && idx < 0) setIdx(info.previsao.pronta ? info.semanas.length : info.semanas.length - 1)
+  }, [info, idx])
+  const semana = idx >= 0 ? linhaTempo[idx] : undefined
+  const ehPrevisao = idx >= 0 && idx === iPrevisao
+  const previsaoPronta = !!info?.previsao.pronta
+
+  // ---- níveis da semana (com cache por semana) ----
+  const cache = useRef(new Map<string, Resposta<string> | Resposta<number>>())
+  useEffect(() => {
+    if (semana === undefined) return
+    const chave = `uf:${semana}`
+    const guardado = cache.current.get(chave) as Resposta<string> | undefined
+    if (guardado && !emCalculo(guardado)) return setNivUF(guardado)
+    let ativo = true
+    mapaApi
+      .estados(semana)
+      .then((r) => {
+        if (!ativo) return
+        if (!emCalculo(r)) cache.current.set(chave, r)
+        setNivUF(r)
+      })
+      .catch(() => {})
+    return () => {
+      ativo = false
+    }
+  }, [semana, previsaoPronta])
+
+  useEffect(() => {
+    setNivMun(null)
+    if (semana === undefined || !uf) return
+    const chave = `mun:${uf}:${semana}`
+    const guardado = cache.current.get(chave) as Resposta<number> | undefined
+    if (guardado && !emCalculo(guardado)) return setNivMun(guardado)
+    let ativo = true
+    mapaApi
+      .municipios(uf, semana)
+      .then((r) => {
+        if (!ativo) return
+        if (!emCalculo(r)) cache.current.set(chave, r)
+        setNivMun(r)
+      })
+      .catch(() => {})
+    return () => {
+      ativo = false
+    }
+  }, [uf, semana, previsaoPronta])
+
+  const mapaUF = useMemo(
+    () => new Map(nivUF && !emCalculo(nivUF) ? nivUF.regioes.map((r) => [r.codigo, r.nivel]) : []),
+    [nivUF],
+  )
+  const mapaMun = useMemo(
+    () => new Map(nivMun && !emCalculo(nivMun) ? nivMun.regioes.map((r) => [r.codigo, r.nivel]) : []),
+    [nivMun],
+  )
 
   // ---- abre no estado do visitante (pelo IP) ----
   // Só na primeira abertura do mapa na sessão e só se a URL não pedir outro estado.
@@ -126,9 +206,9 @@ export default function Mapa() {
 
   useEffect(() => {
     Promise.all([malhaEstados(), listarEstados()])
-      .then(([m, info]) => {
+      .then(([m, i]) => {
         setMalhaUF(m)
-        setInfoUF(new Map(info.map((e) => [String(e.id), e])))
+        setInfoUF(new Map(i.map((e) => [String(e.id), e])))
       })
       .catch(() => setErroGeo(true))
   }, [])
@@ -150,30 +230,32 @@ export default function Mapa() {
     }
   }, [uf])
 
-  // ---- linha do tempo ----
-  useEffect(() => {
-    if (semana > ultima) setSemana(ultima)
-  }, [ultima, semana])
-
+  // ---- linha do tempo: reproduzir ----
   useEffect(() => {
     if (!tocando) return
     const t = setInterval(() => {
-      setSemana((s) => {
-        if (s >= ultima) {
+      setIdx((i) => {
+        if (i >= iPrevisao) {
           setTocando(false)
-          return s
+          return i
         }
-        return s + 1
+        return i + 1
       })
-    }, 550)
+    }, 700)
     return () => clearInterval(t)
-  }, [tocando, ultima])
+  }, [tocando, iPrevisao])
+
+  // ---- nível de cada região ----
+  const nivelDe = useCallback(
+    (codarea: string): Nivel | undefined =>
+      codarea.length <= 2
+        ? nivelInfo(mapaUF.get(infoUF.get(codarea)?.sigla ?? ''))
+        : nivelInfo(mapaMun.get(mun6De(codarea))),
+    [mapaUF, mapaMun, infoUF],
+  )
 
   // ---- região em foco ----
-  const estadoAtual = useMemo(
-    () => [...infoUF.values()].find((e) => e.sigla === uf),
-    [infoUF, uf],
-  )
+  const estadoAtual = useMemo(() => [...infoUF.values()].find((e) => e.sigla === uf), [infoUF, uf])
   const regiao: Regiao = useMemo(
     () =>
       municipioSel
@@ -185,49 +267,18 @@ export default function Mapa() {
   )
 
   const filhos: Regiao[] = useMemo(() => {
-    if (uf && malhaMun) {
+    if (uf && malhaMun)
       return malhaMun.features.map((f) => ({
         id: f.properties.codarea,
         nome: nomesMun.get(f.properties.codarea) ?? f.properties.codarea,
       }))
-    }
-    if (!uf && malhaUF) {
+    if (!uf && malhaUF)
       return malhaUF.features.map((f) => ({
         id: f.properties.codarea,
         nome: infoUF.get(f.properties.codarea)?.nome ?? f.properties.codarea,
       }))
-    }
     return []
   }, [uf, malhaMun, nomesMun, malhaUF, infoUF])
-
-  // Variação por região com cache: o mapa, o painel e o ranking consultam as mesmas
-  // regiões várias vezes por renderização — calcula cada uma só uma vez por semana.
-  const varDe = useMemo(() => {
-    const cache = new Map<string, number>()
-    return (id: string) => {
-      let v = cache.get(id)
-      if (v === undefined) {
-        v = variacao(id, doenca, ano, semana, anosComp)
-        cache.set(id, v)
-      }
-      return v
-    }
-  }, [doenca, ano, semana, anosComp])
-
-  // O painel lateral acompanha a semana com prioridade baixa: enquanto o slider é
-  // arrastado ou a animação toca, o mapa atualiza primeiro e o painel em seguida.
-  const semanaPainel = useDeferredValue(semana)
-  const varDePainel = useMemo(() => {
-    const cache = new Map<string, number>()
-    return (id: string) => {
-      let v = cache.get(id)
-      if (v === undefined) {
-        v = variacao(id, doenca, ano, semanaPainel, anosComp)
-        cache.set(id, v)
-      }
-      return v
-    }
-  }, [doenca, ano, semanaPainel, anosComp])
 
   const irParaUF = (sigla: string) => {
     const p = new URLSearchParams(params)
@@ -235,19 +286,13 @@ export default function Mapa() {
     else p.delete('uf')
     setParams(p)
   }
-  const trocarDoenca = (d: Doenca) => {
-    const p = new URLSearchParams(params)
-    p.set('doenca', d)
-    setParams(p, { replace: true })
-  }
-
   const selecionarFilho = (r: Regiao) => {
     if (uf) setMunicipioSel(r)
     else irParaUF(infoUF.get(r.id)?.sigla ?? '')
   }
-  const refSelecionar = useRef(selecionarFilho)
-  refSelecionar.current = selecionarFilho
-  const onFilho = useCallback((r: Regiao) => refSelecionar.current(r), [])
+
+  const calculando = ehPrevisao && (emCalculo(nivUF) || (!!uf && emCalculo(nivMun)) || !previsaoPronta)
+  const progresso = info?.previsao.progresso ?? 0
 
   return (
     <main className="relative h-full overflow-hidden">
@@ -290,7 +335,7 @@ export default function Mapa() {
             interativa={!uf}
             esmaecida={!!uf}
             nome={(id) => infoUF.get(id)?.nome ?? id}
-            variacao={varDe}
+            nivelDe={nivelDe}
             selecionado={null}
             onClick={(id) => irParaUF(infoUF.get(id)?.sigla ?? '')}
           />
@@ -302,7 +347,7 @@ export default function Mapa() {
             interativa
             esmaecida={false}
             nome={(id) => nomesMun.get(id) ?? id}
-            variacao={varDe}
+            nivelDe={nivelDe}
             selecionado={municipioSel?.id ?? null}
             onClick={(id) => setMunicipioSel({ id, nome: nomesMun.get(id) ?? id })}
           />
@@ -354,6 +399,14 @@ export default function Mapa() {
         ))}
       </div>
 
+      {/* aviso enquanto a previsão é calculada */}
+      {calculando && (
+        <div className="painel absolute left-1/2 top-[72px] z-[500] -translate-x-1/2 px-4 py-2.5 text-[13px]">
+          Calculando a previsão da próxima semana… {Math.round(progresso * 100)}
+          {'%'}
+        </div>
+      )}
+
       {/* ---------- painel lateral ---------- */}
       <aside className="painel absolute bottom-24 left-4 top-[72px] z-[500] flex w-[360px] flex-col overflow-hidden">
         <div className="px-5 pt-4">
@@ -363,22 +416,7 @@ export default function Mapa() {
             onBrasil={() => irParaUF('')}
             onUF={() => setMunicipioSel(null)}
           />
-          <div className="mt-3 flex gap-1.5">
-            {(Object.keys(DOENCAS) as Doenca[]).map((d) => (
-              <button
-                key={d}
-                onClick={() => trocarDoenca(d)}
-                className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
-                  d === doenca
-                    ? 'border-accent bg-accent/15 text-accent-text'
-                    : 'border-white/12 text-muted hover:text-ink'
-                }`}
-              >
-                {DOENCAS[d].nome}
-              </button>
-            ))}
-          </div>
-          <div className="rotulo mt-4 text-accent-text">Análise de {DOENCAS[doenca].nome.toLowerCase()}</div>
+          <div className="rotulo mt-4 text-accent-text">Arboviroses · dengue, chikungunya e zika</div>
           <h1 className="mt-1.5 text-[28px] font-light leading-tight">{regiao.nome}</h1>
         </div>
 
@@ -395,27 +433,30 @@ export default function Mapa() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
-          {erroGeo && (
+          {(erroGeo || erroApi) && (
             <p className="mb-3 text-[12px] text-alert">
-              Não foi possível carregar as malhas do IBGE. Verifique a conexão.
+              {erroApi || 'Não foi possível carregar as malhas do IBGE. Verifique a conexão.'}
             </p>
           )}
-          <ConteudoPainel
-            aba={aba}
-            regiao={regiao}
-            doenca={doenca}
-            ano={ano}
-            semana={semanaPainel}
-            ultima={ultima}
-            anosComp={anosComp}
-            filhos={filhos}
-            varDe={varDePainel}
-            onFilho={onFilho}
-            vazio={!!municipioSel}
-          />
+          {aba === 'geral' && (
+            <VisaoGeral
+              regiao={regiao}
+              semana={semana}
+              ehPrevisao={ehPrevisao}
+              calculando={calculando}
+              nivel={regiao.id === 'BR' ? undefined : nivelDe(regiao.id)}
+              filhos={filhos}
+              nivelDe={nivelDe}
+              onFilho={selecionarFilho}
+            />
+          )}
+          {aba === 'serie' && <Serie uf={estadoAtual?.sigla} municipio={municipioSel} />}
+          {aba === 'ranking' && (
+            <Ranking filhos={filhos} nivelDe={nivelDe} onFilho={selecionarFilho} vazio={!!municipioSel} />
+          )}
         </div>
         <div className="rotulo border-t border-white/10 px-5 py-2.5 text-[10px] text-faint">
-          Dados simulados para demonstração · modelo em desenvolvimento
+          Modelo XGBoost (casos SINAN + clima) · estimativas
         </div>
       </aside>
 
@@ -423,11 +464,12 @@ export default function Mapa() {
       <div className="painel absolute bottom-4 left-4 right-4 z-[500] flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
         <button
           onClick={() => {
-            if (!tocando && semana >= ultima) setSemana(1)
+            if (!tocando && idx >= iPrevisao) setIdx(0)
             setTocando((t) => !t)
           }}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover"
-          aria-label={tocando ? 'Pausar' : 'Reproduzir evolução'}
+          disabled={!info}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover disabled:opacity-40"
+          aria-label={tocando ? 'Pausar' : 'Reproduzir as semanas'}
         >
           {tocando ? (
             <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><rect x="2" y="1" width="3" height="10" /><rect x="7" y="1" width="3" height="10" /></svg>
@@ -435,35 +477,37 @@ export default function Mapa() {
             <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M2.5 1v10l8.5-5z" /></svg>
           )}
         </button>
-        <div className="w-[150px] shrink-0 text-[13px] font-semibold tabular-nums">{rotuloSemana(ano, semana)}</div>
+        <div className="w-[190px] shrink-0">
+          <div className="text-[13px] font-semibold tabular-nums">{semana ? rotuloSemana(semana) : 'Carregando…'}</div>
+          <div className={`text-[11px] ${ehPrevisao ? 'text-accent-text' : 'text-muted'}`}>
+            {ehPrevisao ? 'Previsão do modelo' : 'Dados observados'}
+          </div>
+        </div>
         <input
           type="range"
           className="timeline min-w-[200px] flex-1"
-          min={1}
-          max={ultima}
-          value={semana}
+          min={0}
+          max={Math.max(iPrevisao, 0)}
+          value={Math.max(idx, 0)}
+          disabled={!info}
           onChange={(e) => {
             setTocando(false)
-            setSemana(Number(e.target.value))
+            setIdx(Number(e.target.value))
           }}
           aria-label="Semana epidemiológica"
         />
-        <label className="flex items-center gap-2 text-[12px] text-muted">
-          Ano
-          <select className="campo w-auto py-1.5 text-[13px]" value={ano} onChange={(e) => setAno(Number(e.target.value))}>
-            {ANOS.slice(1).map((a) => (
-              <option key={a} value={a}>{a}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 text-[12px] text-muted">
-          Comparar com
-          <select className="campo w-auto py-1.5 text-[13px]" value={anosComp} onChange={(e) => setAnosComp(Number(e.target.value))}>
-            {[1, 2, 3, 5].map((n) => (
-              <option key={n} value={n}>{n === 1 ? 'ano anterior' : `média de ${n} anos`}</option>
-            ))}
-          </select>
-        </label>
+        <button
+          onClick={() => {
+            setTocando(false)
+            setIdx(iPrevisao)
+          }}
+          disabled={!info}
+          className={`btn shrink-0 border ${
+            ehPrevisao ? 'border-accent bg-accent/15 text-accent-text' : 'border-white/15 text-ink hover:bg-white/5'
+          }`}
+        >
+          Próxima semana
+        </button>
         <Legenda />
       </div>
     </main>
@@ -472,67 +516,12 @@ export default function Mapa() {
 
 // ---------------------------------------------------------------------------
 
-const ConteudoPainel = memo(function ConteudoPainel({
-  aba,
-  regiao,
-  doenca,
-  ano,
-  semana,
-  ultima,
-  anosComp,
-  filhos,
-  varDe,
-  onFilho,
-  vazio,
-}: {
-  aba: Aba
-  regiao: Regiao
-  doenca: Doenca
-  ano: number
-  semana: number
-  ultima: number
-  anosComp: number
-  filhos: Regiao[]
-  varDe: (id: string) => number
-  onFilho: (r: Regiao) => void
-  vazio: boolean
-}) {
-  const atual = useMemo(() => serie(regiao.id, doenca, ano), [regiao.id, doenca, ano])
-  const referencia = useMemo(
-    () => serieReferencia(regiao.id, doenca, ano, anosComp),
-    [regiao.id, doenca, ano, anosComp],
-  )
-  if (aba === 'serie')
-    return (
-      <GraficoSerie
-        atual={atual}
-        referencia={referencia}
-        semana={semana}
-        ultima={ultima}
-        anosComparacao={anosComp}
-      />
-    )
-  if (aba === 'ranking') return <Ranking filhos={filhos} varDe={varDe} onFilho={onFilho} vazio={vazio} />
-  return (
-    <VisaoGeral
-      regiao={regiao}
-      doenca={doenca}
-      ano={ano}
-      semana={semana}
-      anosComp={anosComp}
-      filhos={filhos}
-      varDe={varDe}
-      onFilho={onFilho}
-    />
-  )
-})
-
 function CamadaRegioes({
   malha,
   interativa,
   esmaecida,
   nome,
-  variacao: varDe,
+  nivelDe,
   selecionado,
   onClick,
 }: {
@@ -540,27 +529,26 @@ function CamadaRegioes({
   interativa: boolean
   esmaecida: boolean
   nome: (id: string) => string
-  variacao: (id: string) => number
+  nivelDe: (codarea: string) => Nivel | undefined
   selecionado: string | null
   onClick: (id: string) => void
 }) {
-  // refs para que os handlers do Leaflet (registrados uma vez) leiam sempre o valor atual
   const style = useCallback(
     (f?: Feature<Geometry, { codarea: string }>): PathOptions => {
       const id = f?.properties.codarea ?? ''
-      const cor = nivel(varDe(id)).cor
       const sel = id === selecionado
       return {
-        fillColor: cor,
+        fillColor: nivelDe(id)?.cor ?? SEM_DADOS.cor,
         fillOpacity: esmaecida ? 0.15 : 0.72,
         color: sel ? COR.destaque : alfa(COR.texto, 0.3),
         weight: sel ? 2.5 : esmaecida ? 0.4 : 0.7,
       }
     },
-    [varDe, selecionado, esmaecida],
+    [nivelDe, selecionado, esmaecida],
   )
-  const ref = useRef({ nome, varDe, onClick, interativa, style })
-  ref.current = { nome, varDe, onClick, interativa, style }
+  // refs para que os handlers do Leaflet (registrados uma vez) leiam sempre o valor atual
+  const ref = useRef({ nome, nivelDe, onClick, interativa, style })
+  ref.current = { nome, nivelDe, onClick, interativa, style }
 
   return (
     <GeoJSON
@@ -574,15 +562,20 @@ function CamadaRegioes({
         const id = (f.properties as { codarea: string }).codarea
         layer.bindTooltip(
           () => {
-            const v = ref.current.varDe(id)
-            return `<b>${ref.current.nome(id)}</b><br/><span style="color:${nivel(v).texto}">${nivel(v).rotulo}</span> · ${formatarPct(v)}`
+            const n = ref.current.nivelDe(id)
+            const rotulo = n
+              ? `<span style="color:${n.texto}">${n.rotulo}</span>`
+              : `<span style="color:${COR.textoSuave}">${SEM_DADOS.rotulo}</span>`
+            return `<b>${ref.current.nome(id)}</b><br/>${rotulo}`
           },
           { sticky: true, className: 'tooltip-regiao', direction: 'top', offset: [0, -8] },
         )
         layer.on({
           click: () => ref.current.interativa && ref.current.onClick(id),
           mouseover: (e) => ref.current.interativa && (e.target as L.Path).setStyle({ weight: 2, color: COR.branco }),
-          mouseout: (e) => ref.current.interativa && (e.target as L.Path).setStyle(ref.current.style(f as Feature<Geometry, { codarea: string }>)),
+          mouseout: (e) =>
+            ref.current.interativa &&
+            (e.target as L.Path).setStyle(ref.current.style(f as Feature<Geometry, { codarea: string }>)),
         })
       }}
     />
@@ -654,123 +647,201 @@ function Migalhas({
   )
 }
 
+function Selo({ nivel, grande }: { nivel?: Nivel; grande?: boolean }) {
+  const cls = grande ? 'px-3.5 py-1.5 text-[15px]' : 'px-2.5 py-0.5 text-[11px]'
+  if (!nivel)
+    return (
+      <span className={`inline-flex items-center rounded-full border border-white/15 font-semibold text-muted ${cls}`}>
+        {SEM_DADOS.rotulo}
+      </span>
+    )
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full font-semibold ${cls}`}
+      style={{ background: nivel.cor, color: nivel.contraste, boxShadow: SOMBRA }}
+    >
+      {nivel.rotulo}
+    </span>
+  )
+}
+
 function VisaoGeral({
   regiao,
-  doenca,
-  ano,
   semana,
-  anosComp,
+  ehPrevisao,
+  calculando,
+  nivel,
   filhos,
-  varDe,
+  nivelDe,
   onFilho,
 }: {
   regiao: Regiao
-  doenca: Doenca
-  ano: number
-  semana: number
-  anosComp: number
+  semana?: number
+  ehPrevisao: boolean
+  calculando: boolean
+  nivel?: Nivel
   filhos: Regiao[]
-  varDe: (id: string) => number
+  nivelDe: (codarea: string) => Nivel | undefined
   onFilho: (r: Regiao) => void
 }) {
-  const v = varDe(regiao.id)
-  const n = nivel(v)
-  const s = sinais(regiao.id, doenca, ano, semana, anosComp)
+  const contagem = new Map<string, number>()
+  for (const f of filhos) {
+    const n = nivelDe(f.id)
+    if (n) contagem.set(n.id, (contagem.get(n.id) ?? 0) + 1)
+  }
   const emAlerta = filhos
-    .map((f) => ({ ...f, v: varDe(f.id) }))
-    .filter((f) => f.v >= 60)
-    .sort((a, b) => b.v - a.v)
+    .map((f) => ({ ...f, n: nivelDe(f.id) }))
+    .filter((f) => f.n && f.n.ordem >= 3)
+    .sort((a, b) => b.n!.ordem - a.n!.ordem || a.nome.localeCompare(b.nome))
 
   return (
     <div>
       <div className="border-l-2 border-accent pl-4">
-        <div className="text-[46px] font-extralight leading-none text-accent-text tabular-nums">{formatarPct(v)}</div>
-        <p className="mt-2 text-[13px] leading-snug text-ink/90">
-          nos sinais de {DOENCAS[doenca].nome.toLowerCase()} em relação à{' '}
-          {anosComp === 1 ? 'mesma semana do ano anterior' : `média dos últimos ${anosComp} anos`}
-        </p>
-        <span
-          className="mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-          style={{ background: n.cor, color: n.contraste, boxShadow: '0 0 0 1px rgba(255,255,255,.28)' }}
-        >
-          <i className="h-1.5 w-1.5 rounded-full" style={{ background: n.contraste }} />
-          {n.rotulo}
-        </span>
-      </div>
-
-      <div className="mt-5">
-        <Linha rotulo="Buscas">{s.buscas}/100 <span className="text-muted">Google Trends</span></Linha>
-        <Linha rotulo="Vendas">
-          {formatarPct(s.vendas)} <span className="text-muted">antitérmicos e repelentes</span>
-        </Linha>
-        <Linha rotulo="Temperatura">{s.temperatura.toFixed(1)} °C <span className="text-muted">INMET</span></Linha>
-        <Linha rotulo="Chuva">{s.chuva} mm <span className="text-muted">acumulado 4 sem.</span></Linha>
-        <div className="border-t border-white/10" />
-      </div>
-
-      {filhos.length > 0 && (
-        <div className="mt-5">
-          <div className="rotulo mb-2 text-muted">
-            {emAlerta.length ? `${emAlerta.length} em alerta` : 'Nenhuma região em alerta'}
-          </div>
-          {emAlerta.slice(0, 6).map((f) => (
-            <button
-              key={f.id}
-              onClick={() => onFilho(f)}
-              className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-white/5"
-            >
-              <span className="flex items-center gap-2">
-                <i className="h-2 w-2 rounded-full" style={{ background: nivel(f.v).cor, boxShadow: '0 0 0 1px rgba(255,255,255,.28)' }} />
-                {f.nome}
-              </span>
-              <span className="tabular-nums text-muted">{formatarPct(f.v)}</span>
-            </button>
-          ))}
+        <div className="rotulo text-muted">
+          {ehPrevisao ? 'Previsão para' : 'Situação em'} {semana ? rotuloSemana(semana) : '—'}
         </div>
+        {regiao.id !== 'BR' ? (
+          <div className="mt-3">
+            {calculando ? (
+              <span className="text-[14px] text-muted">Calculando…</span>
+            ) : (
+              <>
+                <Selo nivel={nivel} grande />
+                <p className="mt-2.5 text-[13px] leading-snug text-ink/85">
+                  {nivel ? nivel.descricao : 'O modelo não cobre esta região (histórico insuficiente).'}
+                </p>
+              </>
+            )}
+          </div>
+        ) : (
+          <p className="mt-2 text-[13px] leading-snug text-ink/85">Clique em um estado para ver os municípios.</p>
+        )}
+      </div>
+
+      {filhos.length > 0 && !calculando && (
+        <>
+          <div className="mt-5">
+            <div className="rotulo mb-2 text-muted">{regiao.id === 'BR' ? 'Estados' : 'Municípios'} por nível</div>
+            <div className="flex flex-wrap gap-1.5">
+              {[...NIVEIS].reverse().map((n) =>
+                contagem.get(n.id) ? (
+                  <span key={n.id} className="flex items-center gap-1.5 rounded-full bg-white/5 px-2.5 py-1 text-[12px]">
+                    <i className="h-2 w-2 rounded-full" style={{ background: n.cor, boxShadow: SOMBRA }} />
+                    {n.rotulo} · {contagem.get(n.id)}
+                  </span>
+                ) : null,
+              )}
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <div className="rotulo mb-2 text-muted">
+              {emAlerta.length ? 'Em alerta ou surto' : 'Nenhuma região em alerta ou surto'}
+            </div>
+            {emAlerta.slice(0, 8).map((f) => (
+              <button
+                key={f.id}
+                onClick={() => onFilho(f)}
+                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-white/5"
+              >
+                <span className="truncate">{f.nome}</span>
+                <Selo nivel={f.n} />
+              </button>
+            ))}
+          </div>
+        </>
       )}
+
+      <div className="mt-6 text-[11px] leading-relaxed text-faint">
+        O nível compara os casos por habitante com o limiar de surto de cada município, calculado pelo
+        modelo a partir do histórico. Semanas passadas usam os casos notificados; a próxima semana usa a
+        previsão do modelo.
+      </div>
     </div>
   )
 }
 
+function Serie({ uf, municipio }: { uf?: string; municipio: Regiao | null }) {
+  const [dados, setDados] = useState<PrevisaoRegiao | null>(null)
+  const [erro, setErro] = useState('')
+  const [carregando, setCarregando] = useState(false)
+
+  useEffect(() => {
+    setDados(null)
+    setErro('')
+    if (!uf) return
+    let ativo = true
+    setCarregando(true)
+    const pedido = municipio ? mapaApi.previsaoMunicipio(mun6De(municipio.id)) : mapaApi.previsaoEstado(uf)
+    pedido
+      .then((d) => ativo && setDados(d))
+      .catch((e) =>
+        ativo &&
+        setErro(
+          e instanceof ApiError && e.status === 404
+            ? 'O modelo não cobre esta região (histórico insuficiente).'
+            : 'Não foi possível carregar a série.',
+        ),
+      )
+      .finally(() => ativo && setCarregando(false))
+    return () => {
+      ativo = false
+    }
+  }, [uf, municipio])
+
+  if (!uf) return <p className="text-[13px] text-muted">Selecione um estado ou município para ver a série.</p>
+  if (carregando) return <p className="text-[13px] text-muted">Carregando série…</p>
+  if (erro) return <p className="text-[13px] text-muted">{erro}</p>
+  return dados ? <GraficoSerie dados={dados} /> : null
+}
+
 function Ranking({
   filhos,
-  varDe,
+  nivelDe,
   onFilho,
   vazio,
 }: {
   filhos: Regiao[]
-  varDe: (id: string) => number
+  nivelDe: (codarea: string) => Nivel | undefined
   onFilho: (r: Regiao) => void
   vazio: boolean
 }) {
   const [mostrarTodos, setMostrarTodos] = useState(false)
   if (vazio || !filhos.length)
     return <p className="text-[13px] text-muted">Selecione um estado para ver o ranking dos municípios.</p>
-  const todos = filhos.map((f) => ({ ...f, v: varDe(f.id) })).sort((a, b) => b.v - a.v)
+  const todos = filhos
+    .map((f) => ({ ...f, n: nivelDe(f.id) }))
+    .filter((f) => f.n)
+    .sort((a, b) => b.n!.ordem - a.n!.ordem || a.nome.localeCompare(b.nome))
   const itens = mostrarTodos ? todos : todos.slice(0, LIMITE_RANKING)
-  const max = Math.max(...todos.map((i) => Math.abs(i.v)), 1)
   return (
     <>
-    <ol className="space-y-1">
-      {itens.map((f, i) => (
-        <li key={f.id}>
-          <button onClick={() => onFilho(f)} className="w-full rounded-md px-2 py-1.5 text-left hover:bg-white/5">
-            <div className="flex justify-between text-[13px]">
-              <span className="truncate"><span className="mr-2 text-faint tabular-nums">{i + 1}</span>{f.nome}</span>
-              <span className="tabular-nums text-muted">{formatarPct(f.v)}</span>
-            </div>
-            <div className="mt-1 h-1 rounded-full bg-white/5">
-              <div className="h-1 rounded-full" style={{ width: `${(Math.max(f.v, 0) / max) * 100}%`, background: nivel(f.v).cor, boxShadow: '0 0 0 1px rgba(255,255,255,.28)' }} />
-            </div>
-          </button>
-        </li>
-      ))}
-    </ol>
-    {todos.length > LIMITE_RANKING && (
-      <button className="btn-line mt-3 w-full" onClick={() => setMostrarTodos((v) => !v)}>
-        {mostrarTodos ? 'Mostrar menos' : `Mostrar todos (${todos.length})`}
-      </button>
-    )}
+      <ol className="space-y-0.5">
+        {itens.map((f, i) => (
+          <li key={f.id}>
+            <button
+              onClick={() => onFilho(f)}
+              className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-white/5"
+            >
+              <span className="truncate">
+                <span className="mr-2 text-faint tabular-nums">{i + 1}</span>
+                {f.nome}
+              </span>
+              <Selo nivel={f.n} />
+            </button>
+          </li>
+        ))}
+      </ol>
+      {todos.length > LIMITE_RANKING && (
+        <button className="btn-line mt-3 w-full" onClick={() => setMostrarTodos((v) => !v)}>
+          {mostrarTodos ? 'Mostrar menos' : `Mostrar todos (${todos.length})`}
+        </button>
+      )}
+      {filhos.length > todos.length && (
+        <p className="mt-3 text-[11px] text-faint">
+          {filhos.length - todos.length} sem dados (fora do modelo por histórico insuficiente).
+        </p>
+      )}
     </>
   )
 }
@@ -779,11 +850,15 @@ function Legenda() {
   return (
     <div className="ml-auto flex items-center gap-3 text-[11px] text-muted">
       {NIVEIS.map((n) => (
-        <span key={n.rotulo} className="flex items-center gap-1.5 whitespace-nowrap">
-          <i className="h-2.5 w-2.5 rounded-sm" style={{ background: n.cor, boxShadow: '0 0 0 1px rgba(255,255,255,.28)' }} />
+        <span key={n.id} className="flex items-center gap-1.5 whitespace-nowrap">
+          <i className="h-2.5 w-2.5 rounded-sm" style={{ background: n.cor, boxShadow: SOMBRA }} />
           {n.rotulo}
         </span>
       ))}
+      <span className="flex items-center gap-1.5 whitespace-nowrap">
+        <i className="h-2.5 w-2.5 rounded-sm" style={{ background: SEM_DADOS.cor, boxShadow: SOMBRA }} />
+        {SEM_DADOS.rotulo}
+      </span>
     </div>
   )
 }

@@ -114,6 +114,68 @@ export const api = {
   },
 }
 
+// ------------------------------------------------------------ mapa e previsões
+
+export interface InfoMapa {
+  semanas: number[]
+  ultima_observada: number
+  semana_previsao: number
+  previsao: { pronta: boolean; progresso: number; erro: string | null }
+  niveis: string[]
+}
+
+export interface NiveisSemana<C> {
+  semana: number
+  tipo: 'observado' | 'previsao'
+  regioes: { codigo: C; nivel: string }[]
+}
+
+/** Resposta 202: a previsão da próxima semana ainda está sendo calculada. */
+export interface EmCalculo {
+  calculando: true
+  progresso: number
+}
+
+function ouEmCalculo<T>(d: T | { progresso: number }): T | EmCalculo {
+  return d && typeof d === 'object' && 'regioes' in (d as object)
+    ? (d as T)
+    : { calculando: true, progresso: (d as { progresso?: number }).progresso ?? 0 }
+}
+
+export interface PontoSerie {
+  semana: number
+  casos: number
+  incidencia: number | null
+  media: number | null
+}
+export interface PontoPrevisao {
+  semana: number
+  horizonte: number
+  incidencia: number | null
+  inferior: number | null
+  superior: number | null
+  media: number | null
+}
+export interface PrevisaoRegiao {
+  nome: string
+  uf: string
+  semana: number
+  populacao: number
+  limiar_surto: number | null
+  serie: PontoSerie[]
+  previsao: PontoPrevisao[]
+}
+
+export const mapaApi = {
+  info: () => req<InfoMapa>('GET', '/mapa/semanas'),
+  estados: async (semana: number) =>
+    ouEmCalculo(await req<NiveisSemana<string>>('GET', `/mapa/estados?semana=${semana}`)),
+  municipios: async (uf: string, semana: number) =>
+    ouEmCalculo(await req<NiveisSemana<number>>('GET', `/mapa/municipios/${uf}?semana=${semana}`)),
+  previsaoEstado: (uf: string) => req<PrevisaoRegiao>('GET', `/previsoes/estados/${uf}`),
+  previsaoMunicipio: (mun6: number) => req<PrevisaoRegiao>('GET', `/previsoes/municipios/${mun6}`),
+}
+
 export function somenteDigitos(v: string) {
   return v.replace(/\D/g, '')
 }

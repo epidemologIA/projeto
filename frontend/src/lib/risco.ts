@@ -1,131 +1,64 @@
 /**
- * DADOS SIMULADOS.
+ * Níveis de risco do mapa (vêm da API: /api/mapa) e formatação de semanas epidemiológicas.
  *
- * Enquanto o modelo (LSTM sobre vendas ANVISA + Google Trends + INMET) não está ligado ao
- * backend, este módulo gera séries determinísticas e plausíveis por região, doença e semana
- * para que o mapa, a linha do tempo e os painéis possam ser desenvolvidos. Substitua as
- * funções exportadas por chamadas à API quando o endpoint de risco existir.
+ * O nível compara a incidência (casos por 100 mil hab.) com o limiar de surto que o modelo
+ * calculou para cada município — semanas passadas usam o dado observado, a próxima semana usa
+ * a previsão do modelo. Ver backend/app/mapa.py.
  */
-import type { Doenca } from '../config'
 
-export const SEMANAS = 52
-export const ANO_ATUAL = new Date().getFullYear()
-export const ANOS = Array.from({ length: 7 }, (_, i) => ANO_ATUAL - 6 + i)
-
-export function semanaAtual(): number {
-  const hoje = new Date()
-  const inicio = new Date(hoje.getFullYear(), 0, 1)
-  const dias = Math.floor((hoje.getTime() - inicio.getTime()) / 86_400_000)
-  return Math.min(SEMANAS, Math.max(1, Math.ceil((dias + inicio.getDay() + 1) / 7)))
-}
-
-/** Última semana com dados para o ano (não há "futuro" no ano corrente). */
-export function ultimaSemana(ano: number) {
-  return ano >= ANO_ATUAL ? semanaAtual() : SEMANAS
-}
-
-function hash(texto: string): number {
-  let h = 2166136261
-  for (let i = 0; i < texto.length; i++) {
-    h ^= texto.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  return ((h >>> 0) % 10_000) / 10_000
-}
-
-const FATOR_DOENCA: Record<Doenca, number> = { dengue: 1, chikungunya: 0.55, zika: 0.3 }
-
-/** Intensidade relativa (≈ casos esperados, escala arbitrária) de uma região numa semana. */
-export function intensidade(regiao: string, doenca: Doenca, ano: number, semana: number): number {
-  const pico = 9 + hash(`${regiao}:pico`) * 9 + (hash(`${regiao}:${ano}:desloc`) - 0.5) * 4
-  const largura = 5 + hash(`${regiao}:larg`) * 4
-  const sazonal = Math.exp(-((semana - pico) ** 2) / (2 * largura ** 2))
-  const amplitude = 0.35 + hash(`${regiao}:amp`) * 0.65
-  const fatorAno = 0.45 + hash(`${regiao}:${doenca}:${ano}`) * 1.15 + (ano === ANO_ATUAL ? 0.25 : 0)
-  const ruido = 0.92 + hash(`${regiao}:${doenca}:${ano}:${semana}`) * 0.16
-  return FATOR_DOENCA[doenca] * amplitude * fatorAno * (0.06 + sazonal) * ruido
-}
-
-export function serie(regiao: string, doenca: Doenca, ano: number): number[] {
-  return Array.from({ length: SEMANAS }, (_, i) => intensidade(regiao, doenca, ano, i + 1))
-}
-
-/** Média da mesma semana nos `anosComparacao` anos anteriores. */
-export function referencia(
-  regiao: string,
-  doenca: Doenca,
-  ano: number,
-  semana: number,
-  anosComparacao: number,
-): number {
-  let soma = 0
-  for (let k = 1; k <= anosComparacao; k++) soma += intensidade(regiao, doenca, ano - k, semana)
-  return soma / anosComparacao
-}
-
-export function serieReferencia(regiao: string, doenca: Doenca, ano: number, anos: number) {
-  return Array.from({ length: SEMANAS }, (_, i) => referencia(regiao, doenca, ano, i + 1, anos))
-}
-
-/** Variação percentual da semana em relação à média histórica. */
-export function variacao(
-  regiao: string,
-  doenca: Doenca,
-  ano: number,
-  semana: number,
-  anosComparacao: number,
-): number {
-  const atual = intensidade(regiao, doenca, ano, semana)
-  const ref = referencia(regiao, doenca, ano, semana, anosComparacao)
-  return ((atual - ref) / ref) * 100
-}
+export type NomeNivel = 'baixo' | 'estavel' | 'atencao' | 'alerta' | 'surto'
 
 export interface Nivel {
+  id: NomeNivel
   rotulo: string
+  descricao: string
   cor: string // preenchimento no mapa e na legenda
   texto: string // cor legível para texto sobre o fundo escuro
   contraste: string // cor do texto sobre `cor` (selos)
   ordem: number
 }
 
+// Verde pastel = seguro → azul mais escuro = maior risco (versões esmaecidas da paleta).
 export const NIVEIS: Nivel[] = [
-  // Verde pastel = seguro → azul mais escuro = maior risco.
-  // Versões esmaecidas (≈30% de cinza) de #BFE3C8, #DCE9F7, #1E6FD9, #0B2A6B e #1B0F47.
-  { rotulo: 'Abaixo do esperado', cor: '#A9C7B2', texto: '#A9C7B2', contraste: '#22324F', ordem: 0 },
-  { rotulo: 'Estável', cor: '#C3CDD8', texto: '#C3CDD8', contraste: '#22324F', ordem: 1 },
-  { rotulo: 'Atenção', cor: '#5279AE', texto: '#8DA8CF', contraste: '#FFFFFF', ordem: 2 },
-  { rotulo: 'Alerta', cor: '#33466B', texto: '#8E9EC0', contraste: '#FFFFFF', ordem: 3 },
-  { rotulo: 'Surto provável', cor: '#3B3459', texto: '#A69EC9', contraste: '#FFFFFF', ordem: 4 },
+  { id: 'baixo', rotulo: 'Baixo', descricao: 'Poucos casos para a região.', cor: '#A9C7B2', texto: '#A9C7B2', contraste: '#22324F', ordem: 0 },
+  { id: 'estavel', rotulo: 'Estável', descricao: 'Casos dentro do habitual.', cor: '#C3CDD8', texto: '#C3CDD8', contraste: '#22324F', ordem: 1 },
+  { id: 'atencao', rotulo: 'Atenção', descricao: 'Casos subindo em direção ao limiar de surto.', cor: '#5279AE', texto: '#8DA8CF', contraste: '#FFFFFF', ordem: 2 },
+  { id: 'alerta', rotulo: 'Alerta', descricao: 'Perto do limiar de surto da região.', cor: '#33466B', texto: '#8E9EC0', contraste: '#FFFFFF', ordem: 3 },
+  { id: 'surto', rotulo: 'Surto', descricao: 'Acima do limiar de surto da região.', cor: '#3B3459', texto: '#A69EC9', contraste: '#FFFFFF', ordem: 4 },
 ]
 
-export function nivel(variacaoPct: number): Nivel {
-  if (variacaoPct < -10) return NIVEIS[0]
-  if (variacaoPct < 20) return NIVEIS[1]
-  if (variacaoPct < 60) return NIVEIS[2]
-  if (variacaoPct < 120) return NIVEIS[3]
-  return NIVEIS[4]
+const POR_ID = new Map(NIVEIS.map((n) => [n.id, n]))
+
+/** Regiões sem modelo/dados naquela semana. */
+export const SEM_DADOS = { rotulo: 'Sem dados', cor: '#2a2f2c' }
+
+export function nivelInfo(id: string | undefined): Nivel | undefined {
+  return id ? POR_ID.get(id as NomeNivel) : undefined
 }
 
-/** Sinais de entrada do modelo (também simulados) para o painel lateral. */
-export function sinais(regiao: string, doenca: Doenca, ano: number, semana: number, anos: number) {
-  const v = variacao(regiao, doenca, ano, semana, anos)
-  const h = hash(`${regiao}:${ano}:${semana}:sinais`)
-  const chuvoso = Math.exp(-((semana - 8) ** 2) / (2 * 9 ** 2))
-  return {
-    buscas: Math.round(Math.min(100, Math.max(3, 25 + v * 0.35 + h * 20))),
-    vendas: v * 0.75 + (h - 0.5) * 18,
-    temperatura: 22 + chuvoso * 6 + hash(`${regiao}:temp`) * 5 + (h - 0.5) * 2,
-    chuva: Math.round(20 + chuvoso * 180 * (0.5 + hash(`${regiao}:chuva`))),
-  }
+// ---------------------------------------------------------------- semanas
+
+/** 202642 → { ano: 2026, semana: 42 } */
+export function partesSemana(yyyyww: number) {
+  return { ano: Math.floor(yyyyww / 100), semana: yyyyww % 100 }
 }
 
-export function rotuloSemana(ano: number, semana: number) {
-  const data = new Date(ano, 0, 1 + (semana - 1) * 7)
-  const mes = data.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
-  return `SE ${String(semana).padStart(2, '0')} · ${mes} ${ano}`
+/** Início aproximado da semana epidemiológica (domingo da semana que contém 4 de janeiro). */
+function inicioSemana(yyyyww: number) {
+  const { ano, semana } = partesSemana(yyyyww)
+  const jan4 = new Date(ano, 0, 4)
+  const domingo = new Date(ano, 0, 4 - jan4.getDay())
+  return new Date(domingo.getFullYear(), domingo.getMonth(), domingo.getDate() + (semana - 1) * 7)
 }
 
-export function formatarPct(v: number) {
-  const s = Math.round(v)
-  return `${s > 0 ? '+' : ''}${s}%`
+/** 202642 → "SE 42/2026 · out" */
+export function rotuloSemana(yyyyww: number) {
+  const { ano, semana } = partesSemana(yyyyww)
+  const mes = inicioSemana(yyyyww).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')
+  return `SE ${String(semana).padStart(2, '0')}/${ano} · ${mes}`
+}
+
+/** 202642 → "SE 42" */
+export function semanaCurta(yyyyww: number) {
+  return `SE ${String(partesSemana(yyyyww).semana).padStart(2, '0')}`
 }

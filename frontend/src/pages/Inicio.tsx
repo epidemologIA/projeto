@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DOENCAS, type Doenca } from '../config'
 import { Linha } from '../components/ui'
-import { ANO_ATUAL, formatarPct, semanaAtual, variacao } from '../lib/risco'
 
 const ORDEM: Doenca[] = ['dengue', 'chikungunya', 'zika']
 
@@ -18,7 +17,7 @@ export default function Inicio() {
       </div>
       <footer className="rotulo flex justify-between pt-4 text-faint">
         <span>Passe o mouse sobre uma arbovirose · clique para abrir o mapa</span>
-        <span className="hidden sm:inline">Fontes: ANVISA (SNGPC) · INMET · SINAN · Google Trends</span>
+        <span className="hidden sm:inline">Fontes: SINAN (casos) · NASA POWER (clima) · IBGE</span>
       </footer>
     </main>
   )
@@ -26,7 +25,6 @@ export default function Inicio() {
 
 function Cartao({ doenca, aberto, onAbrir }: { doenca: Doenca; aberto: boolean; onAbrir: () => void }) {
   const info = DOENCAS[doenca]
-  const v = variacao('BR', doenca, ANO_ATUAL, semanaAtual(), 3)
 
   return (
     <article
@@ -62,11 +60,7 @@ function Cartao({ doenca, aberto, onAbrir }: { doenca: Doenca; aberto: boolean; 
       <div className="relative mt-auto p-5">
         {aberto && (
           <div className="mb-6 max-w-md">
-            <h2 className="mb-4 text-[22px] font-light">Sinais de {info.nome.toLowerCase()} no Brasil</h2>
-            <Linha rotulo="Agora">
-              <span className={v > 20 ? 'text-accent-text' : ''}>{formatarPct(v)}</span>
-              <span className="ml-2 text-muted">vs. média dos últimos 3 anos</span>
-            </Linha>
+            <h2 className="mb-4 text-[22px] font-light">{info.nome}</h2>
             <Linha rotulo="Sintomas">{info.sintomas}</Linha>
             <Linha rotulo="Medicamentos">{info.medicamentos}</Linha>
             <div className="border-t border-white/10" />

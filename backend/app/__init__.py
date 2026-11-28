@@ -64,7 +64,11 @@ def _carregar_modelo(app: Flask) -> None:
 
     with app.app_context():
         try:
-            obter_preditor()
+            from .mapa import obter_mapa
+
+            # níveis das semanas passadas já na subida; a previsão (thread) começa no worker,
+            # em gunicorn.conf.py, porque threads não sobrevivem ao fork do --preload
+            obter_mapa(obter_preditor(), iniciar_previsao=False)
             app.logger.warning("Modelo de previsão carregado de %s", app.config["ML_DIR"])
         except ModeloIndisponivelError as exc:
             app.logger.error("Modelo não carregado na subida: %s", exc)
