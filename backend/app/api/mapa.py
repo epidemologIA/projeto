@@ -28,16 +28,6 @@ def _semana(mapa) -> tuple[int, str]:
     return semana, "observado"
 
 
-def _em_calculo(mapa):
-    info = mapa.info()["previsao"]
-    if info["erro"]:
-        ns.abort(503, f"Falha ao calcular a previsão: {info['erro']}")
-    return {
-        "message": "Previsão da próxima semana em cálculo.",
-        "progresso": info["progresso"],
-    }, 202
-
-
 @ns.route("/semanas")
 class Semanas(Resource):
     def get(self):
@@ -49,12 +39,14 @@ class Semanas(Resource):
 class Estados(Resource):
     @ns.expect(semana_parser)
     def get(self):
-        """Nível de risco de cada UF na semana (observado ou previsão)."""
+        """Nível de risco de cada UF na semana (observado ou previsão).
+
+        Na semana da previsão vêm só as UFs já calculadas (a previsão de uma UF é calculada
+        quando os municípios dela são pedidos).
+        """
         mapa = _mapa()
         semana, tipo = _semana(mapa)
         niveis = mapa.estados(semana)
-        if niveis is None:
-            return _em_calculo(mapa)
         return {
             "semana": semana,
             "tipo": tipo,
@@ -67,18 +59,22 @@ class Estados(Resource):
 class Municipios(Resource):
     @ns.expect(semana_parser)
     def get(self, uf):
-        """Nível de risco dos municípios da UF (código IBGE de 6 dígitos) na semana."""
+        """Nível de risco dos municípios da UF (código IBGE de 6 dígitos) na semana.
+
+        Na semana da previsão, a 1ª consulta da UF calcula a previsão (alguns segundos).
+        """
         uf = uf.upper()
         if uf not in UFS:
             ns.abort(404, f"UF inválida: {uf}.")
         mapa = _mapa()
         semana, tipo = _semana(mapa)
         niveis = mapa.municipios(uf, semana)
-        if niveis is None:
-            return _em_calculo(mapa)
+        estimados = mapa.municipios_estimados(uf, semana)
+        regioes = [{"codigo": m, "nivel": n} for m, n in niveis.items()]
+        regioes += [{"codigo": m, "nivel": n, "estimado": True} for m, n in estimados.items()]
         return {
             "semana": semana,
             "tipo": tipo,
             "uf": uf,
-            "regioes": [{"codigo": m, "nivel": n} for m, n in sorted(niveis.items())],
+            "regioes": sorted(regioes, key=lambda r: r["codigo"]),
         }

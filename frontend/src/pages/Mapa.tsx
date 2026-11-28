@@ -7,7 +7,7 @@ import { GeoJSON, MapContainer, Pane, Polygon, TileLayer, useMap, ZoomControl } 
 import { useSearchParams } from 'react-router-dom'
 import { GraficoSerie } from '../components/Grafico'
 import { Abas } from '../components/ui'
-import { ApiError, mapaApi, type EmCalculo, type InfoMapa, type NiveisSemana, type PrevisaoRegiao } from '../lib/api'
+import { ApiError, mapaApi, type InfoMapa, type NiveisSemana, type PrevisaoRegiao } from '../lib/api'
 import {
   estados as listarEstados,
   malhaBrasil,
@@ -18,7 +18,7 @@ import {
   type Malha,
 } from '../lib/geo'
 import { ufDoVisitante } from '../lib/localizacao'
-import { NIVEIS, nivelInfo, rotuloSemana, SEM_DADOS, type Nivel } from '../lib/risco'
+import { NIVEIS, nivelInfo, rotuloSemana, SEM_DADOS, semanaCurta, type Nivel } from '../lib/risco'
 import { alfa, COR } from '../tema'
 
 type Aba = 'geral' | 'serie' | 'ranking'
@@ -52,8 +52,6 @@ const CHAVE_BASE = 'epidemia:mapa-base'
 /** Município do IBGE (7 dígitos) → código de 6 dígitos usado pelo modelo. */
 const mun6De = (codarea: string) => Number(codarea.slice(0, 6))
 
-type Resposta<C> = NiveisSemana<C> | EmCalculo
-const emCalculo = <C,>(r: Resposta<C> | null): r is EmCalculo => !!r && 'calculando' in r
 
 export default function Mapa() {
   const [params, setParams] = useSearchParams()
@@ -77,10 +75,11 @@ export default function Mapa() {
   const [erroGeo, setErroGeo] = useState(false)
   const [mascara, setMascara] = useState<L.LatLngTuple[][] | null>(null)
 
-  const [nivUF, setNivUF] = useState<Resposta<string> | null>(null)
-  const [nivMun, setNivMun] = useState<Resposta<number> | null>(null)
+  const [nivUF, setNivUF] = useState<NiveisSemana<string> | null>(null)
+  const [nivMun, setNivMun] = useState<NiveisSemana<number> | null>(null)
+  const [carregandoMun, setCarregandoMun] = useState(false)
 
-  // ---- semanas disponíveis (e andamento da previsão) ----
+  // ---- semanas disponíveis ----
   useEffect(() => {
     let ativo = true
     let timer: ReturnType<typeof setTimeout>
@@ -91,7 +90,6 @@ export default function Mapa() {
           if (!ativo) return
           setInfo(i)
           setErroApi('')
-          if (!i.previsao.pronta && !i.previsao.erro) timer = setTimeout(carregar, 5000)
         })
         .catch((e) => {
           if (!ativo) return
@@ -107,63 +105,68 @@ export default function Mapa() {
 
   const linhaTempo = useMemo(() => (info ? [...info.semanas, info.semana_previsao] : []), [info])
   const iPrevisao = linhaTempo.length - 1
-  // abre na próxima semana (previsão) se ela já estiver pronta; senão, na última semana observada
+  // abre na última semana observada; a previsão é calculada por estado, ao escolher um
   useEffect(() => {
-    if (info && idx < 0) setIdx(info.previsao.pronta ? info.semanas.length : info.semanas.length - 1)
+    if (info && idx < 0) setIdx(info.semanas.length - 1)
   }, [info, idx])
   const semana = idx >= 0 ? linhaTempo[idx] : undefined
   const ehPrevisao = idx >= 0 && idx === iPrevisao
-  const previsaoPronta = !!info?.previsao.pronta
+  // a cada UF calculada, a visão nacional da previsão ganha mais um estado
+  const [ufsPrevistas, setUfsPrevistas] = useState(0)
 
   // ---- níveis da semana (com cache por semana) ----
-  const cache = useRef(new Map<string, Resposta<string> | Resposta<number>>())
+  const cache = useRef(new Map<string, NiveisSemana<string> | NiveisSemana<number>>())
   useEffect(() => {
     if (semana === undefined) return
     const chave = `uf:${semana}`
-    const guardado = cache.current.get(chave) as Resposta<string> | undefined
-    if (guardado && !emCalculo(guardado)) return setNivUF(guardado)
+    // na previsão a lista de UFs cresce conforme os estados são calculados: não guarda
+    const guardado = ehPrevisao ? undefined : (cache.current.get(chave) as NiveisSemana<string> | undefined)
+    if (guardado) return setNivUF(guardado)
     let ativo = true
     mapaApi
       .estados(semana)
       .then((r) => {
         if (!ativo) return
-        if (!emCalculo(r)) cache.current.set(chave, r)
+        if (!ehPrevisao) cache.current.set(chave, r)
         setNivUF(r)
       })
       .catch(() => {})
     return () => {
       ativo = false
     }
-  }, [semana, previsaoPronta])
+  }, [semana, ehPrevisao, ufsPrevistas])
 
   useEffect(() => {
     setNivMun(null)
     if (semana === undefined || !uf) return
     const chave = `mun:${uf}:${semana}`
-    const guardado = cache.current.get(chave) as Resposta<number> | undefined
-    if (guardado && !emCalculo(guardado)) return setNivMun(guardado)
+    const guardado = cache.current.get(chave) as NiveisSemana<number> | undefined
+    if (guardado) return setNivMun(guardado)
     let ativo = true
+    setCarregandoMun(true)
     mapaApi
       .municipios(uf, semana)
       .then((r) => {
         if (!ativo) return
-        if (!emCalculo(r)) cache.current.set(chave, r)
+        cache.current.set(chave, r)
         setNivMun(r)
+        if (r.tipo === 'previsao') setUfsPrevistas((n) => n + 1) // atualiza a cor do estado
       })
       .catch(() => {})
+      .finally(() => ativo && setCarregandoMun(false))
     return () => {
       ativo = false
     }
-  }, [uf, semana, previsaoPronta])
+  }, [uf, semana])
 
-  const mapaUF = useMemo(
-    () => new Map(nivUF && !emCalculo(nivUF) ? nivUF.regioes.map((r) => [r.codigo, r.nivel]) : []),
-    [nivUF],
-  )
-  const mapaMun = useMemo(
-    () => new Map(nivMun && !emCalculo(nivMun) ? nivMun.regioes.map((r) => [r.codigo, r.nivel]) : []),
+  const mapaUF = useMemo(() => new Map(nivUF ? nivUF.regioes.map((r) => [r.codigo, r.nivel]) : []), [nivUF])
+  const mapaMun = useMemo(() => new Map(nivMun ? nivMun.regioes.map((r) => [r.codigo, r.nivel]) : []), [nivMun])
+  // municípios fora do modelo cujo nível foi estimado pelos vizinhos
+  const estimados = useMemo(
+    () => new Set(nivMun ? nivMun.regioes.filter((r) => r.estimado).map((r) => r.codigo) : []),
     [nivMun],
   )
+  const ehEstimado = useCallback((codarea: string) => codarea.length > 2 && estimados.has(mun6De(codarea)), [estimados])
 
   // ---- abre no estado do visitante (pelo IP) ----
   // Só na primeira abertura do mapa na sessão e só se a URL não pedir outro estado.
@@ -291,8 +294,8 @@ export default function Mapa() {
     else irParaUF(infoUF.get(r.id)?.sigla ?? '')
   }
 
-  const calculando = ehPrevisao && (emCalculo(nivUF) || (!!uf && emCalculo(nivMun)) || !previsaoPronta)
-  const progresso = info?.previsao.progresso ?? 0
+  // a previsão de um estado é calculada na 1ª vez que ele é aberto nessa semana
+  const calculando = ehPrevisao && !!uf && carregandoMun
 
   return (
     <main className="relative h-full overflow-hidden">
@@ -348,6 +351,7 @@ export default function Mapa() {
             esmaecida={false}
             nome={(id) => nomesMun.get(id) ?? id}
             nivelDe={nivelDe}
+            ehEstimado={ehEstimado}
             selecionado={municipioSel?.id ?? null}
             onClick={(id) => setMunicipioSel({ id, nome: nomesMun.get(id) ?? id })}
           />
@@ -402,8 +406,7 @@ export default function Mapa() {
       {/* aviso enquanto a previsão é calculada */}
       {calculando && (
         <div className="painel absolute left-1/2 top-[72px] z-[500] -translate-x-1/2 px-4 py-2.5 text-[13px]">
-          Calculando a previsão da próxima semana… {Math.round(progresso * 100)}
-          {'%'}
+          Calculando a previsão de {estadoAtual?.nome ?? uf}…
         </div>
       )}
 
@@ -444,15 +447,18 @@ export default function Mapa() {
               semana={semana}
               ehPrevisao={ehPrevisao}
               calculando={calculando}
+              semEstado={!uf}
               nivel={regiao.id === 'BR' ? undefined : nivelDe(regiao.id)}
+              estimado={ehEstimado(regiao.id)}
               filhos={filhos}
               nivelDe={nivelDe}
+              ehEstimado={ehEstimado}
               onFilho={selecionarFilho}
             />
           )}
           {aba === 'serie' && <Serie uf={estadoAtual?.sigla} municipio={municipioSel} />}
           {aba === 'ranking' && (
-            <Ranking filhos={filhos} nivelDe={nivelDe} onFilho={selecionarFilho} vazio={!!municipioSel} />
+            <Ranking filhos={filhos} nivelDe={nivelDe} ehEstimado={ehEstimado} onFilho={selecionarFilho} vazio={!!municipioSel} />
           )}
         </div>
         <div className="rotulo border-t border-white/10 px-5 py-2.5 text-[10px] text-faint">
@@ -477,10 +483,11 @@ export default function Mapa() {
             <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M2.5 1v10l8.5-5z" /></svg>
           )}
         </button>
-        <div className="w-[190px] shrink-0">
+        <div className="w-[230px] shrink-0">
           <div className="text-[13px] font-semibold tabular-nums">{semana ? rotuloSemana(semana) : 'Carregando…'}</div>
           <div className={`text-[11px] ${ehPrevisao ? 'text-accent-text' : 'text-muted'}`}>
             {ehPrevisao ? 'Previsão do modelo' : 'Dados observados'}
+            {info && <span className="text-faint"> · dados até {semanaCurta(info.ultima_observada)}/{Math.floor(info.ultima_observada / 100)}</span>}
           </div>
         </div>
         <input
@@ -502,11 +509,13 @@ export default function Mapa() {
             setIdx(iPrevisao)
           }}
           disabled={!info}
+          aria-pressed={ehPrevisao}
+          title="Previsão do modelo para a semana seguinte aos últimos dados disponíveis"
           className={`btn shrink-0 border ${
             ehPrevisao ? 'border-accent bg-accent/15 text-accent-text' : 'border-white/15 text-ink hover:bg-white/5'
           }`}
         >
-          Próxima semana
+          Previsão{info ? ` · ${semanaCurta(info.semana_previsao)}` : ''}
         </button>
         <Legenda />
       </div>
@@ -516,12 +525,15 @@ export default function Mapa() {
 
 // ---------------------------------------------------------------------------
 
+const semEstimado = () => false
+
 function CamadaRegioes({
   malha,
   interativa,
   esmaecida,
   nome,
   nivelDe,
+  ehEstimado = semEstimado,
   selecionado,
   onClick,
 }: {
@@ -530,6 +542,7 @@ function CamadaRegioes({
   esmaecida: boolean
   nome: (id: string) => string
   nivelDe: (codarea: string) => Nivel | undefined
+  ehEstimado?: (codarea: string) => boolean
   selecionado: string | null
   onClick: (id: string) => void
 }) {
@@ -539,16 +552,17 @@ function CamadaRegioes({
       const sel = id === selecionado
       return {
         fillColor: nivelDe(id)?.cor ?? SEM_DADOS.cor,
-        fillOpacity: esmaecida ? 0.15 : 0.72,
+        // estimado pela vizinhança: mesma cor, mais transparente
+        fillOpacity: esmaecida ? 0.15 : ehEstimado(id) ? 0.38 : 0.72,
         color: sel ? COR.destaque : alfa(COR.texto, 0.3),
         weight: sel ? 2.5 : esmaecida ? 0.4 : 0.7,
       }
     },
-    [nivelDe, selecionado, esmaecida],
+    [nivelDe, ehEstimado, selecionado, esmaecida],
   )
   // refs para que os handlers do Leaflet (registrados uma vez) leiam sempre o valor atual
-  const ref = useRef({ nome, nivelDe, onClick, interativa, style })
-  ref.current = { nome, nivelDe, onClick, interativa, style }
+  const ref = useRef({ nome, nivelDe, ehEstimado, onClick, interativa, style })
+  ref.current = { nome, nivelDe, ehEstimado, onClick, interativa, style }
 
   return (
     <GeoJSON
@@ -566,7 +580,10 @@ function CamadaRegioes({
             const rotulo = n
               ? `<span style="color:${n.texto}">${n.rotulo}</span>`
               : `<span style="color:${COR.textoSuave}">${SEM_DADOS.rotulo}</span>`
-            return `<b>${ref.current.nome(id)}</b><br/>${rotulo}`
+            const obs = n && ref.current.ehEstimado(id)
+              ? `<br/><span style="color:${COR.textoSuave};font-size:11px">estimado pela vizinhança</span>`
+              : ''
+            return `<b>${ref.current.nome(id)}</b><br/>${rotulo}${obs}`
           },
           { sticky: true, className: 'tooltip-regiao', direction: 'top', offset: [0, -8] },
         )
@@ -647,7 +664,7 @@ function Migalhas({
   )
 }
 
-function Selo({ nivel, grande }: { nivel?: Nivel; grande?: boolean }) {
+function Selo({ nivel, grande, estimado }: { nivel?: Nivel; grande?: boolean; estimado?: boolean }) {
   const cls = grande ? 'px-3.5 py-1.5 text-[15px]' : 'px-2.5 py-0.5 text-[11px]'
   if (!nivel)
     return (
@@ -658,9 +675,11 @@ function Selo({ nivel, grande }: { nivel?: Nivel; grande?: boolean }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full font-semibold ${cls}`}
-      style={{ background: nivel.cor, color: nivel.contraste, boxShadow: SOMBRA }}
+      style={{ background: nivel.cor, color: nivel.contraste, boxShadow: SOMBRA, opacity: estimado ? 0.6 : 1 }}
+      title={estimado ? 'Estimado pela vizinhança' : undefined}
     >
       {nivel.rotulo}
+      {estimado && '*'}
     </span>
   )
 }
@@ -670,18 +689,24 @@ function VisaoGeral({
   semana,
   ehPrevisao,
   calculando,
+  semEstado,
   nivel,
+  estimado,
   filhos,
   nivelDe,
+  ehEstimado,
   onFilho,
 }: {
   regiao: Regiao
   semana?: number
   ehPrevisao: boolean
   calculando: boolean
+  semEstado: boolean
   nivel?: Nivel
+  estimado: boolean
   filhos: Regiao[]
   nivelDe: (codarea: string) => Nivel | undefined
+  ehEstimado: (codarea: string) => boolean
   onFilho: (r: Regiao) => void
 }) {
   const contagem = new Map<string, number>()
@@ -706,15 +731,24 @@ function VisaoGeral({
               <span className="text-[14px] text-muted">Calculando…</span>
             ) : (
               <>
-                <Selo nivel={nivel} grande />
+                <Selo nivel={nivel} grande estimado={estimado} />
                 <p className="mt-2.5 text-[13px] leading-snug text-ink/85">
-                  {nivel ? nivel.descricao : 'O modelo não cobre esta região (histórico insuficiente).'}
+                  {nivel ? nivel.descricao : 'O modelo não cobre esta região e não há vizinhos próximos com dados.'}
                 </p>
+                {estimado && (
+                  <p className="mt-1.5 text-[12px] leading-snug text-muted">
+                    * Município sem histórico suficiente no modelo: nível estimado pelos municípios vizinhos.
+                  </p>
+                )}
               </>
             )}
           </div>
         ) : (
-          <p className="mt-2 text-[13px] leading-snug text-ink/85">Clique em um estado para ver os municípios.</p>
+          <p className="mt-2 text-[13px] leading-snug text-ink/85">
+            {ehPrevisao && semEstado
+              ? 'Clique em um estado para calcular a previsão dele. Os estados já calculados aparecem coloridos.'
+              : 'Clique em um estado para ver os municípios.'}
+          </p>
         )}
       </div>
 
@@ -745,7 +779,7 @@ function VisaoGeral({
                 className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-white/5"
               >
                 <span className="truncate">{f.nome}</span>
-                <Selo nivel={f.n} />
+                <Selo nivel={f.n} estimado={ehEstimado(f.id)} />
               </button>
             ))}
           </div>
@@ -754,8 +788,9 @@ function VisaoGeral({
 
       <div className="mt-6 text-[11px] leading-relaxed text-faint">
         O nível compara os casos por habitante com o limiar de surto de cada município, calculado pelo
-        modelo a partir do histórico. Semanas passadas usam os casos notificados; a próxima semana usa a
-        previsão do modelo.
+        modelo a partir do histórico. Semanas passadas usam os casos notificados; a previsão é para a
+        semana seguinte aos últimos dados disponíveis. Municípios sem histórico suficiente (*) recebem o
+        nível médio dos vizinhos com modelo, num raio de 100 km.
       </div>
     </div>
   )
@@ -798,11 +833,13 @@ function Serie({ uf, municipio }: { uf?: string; municipio: Regiao | null }) {
 function Ranking({
   filhos,
   nivelDe,
+  ehEstimado,
   onFilho,
   vazio,
 }: {
   filhos: Regiao[]
   nivelDe: (codarea: string) => Nivel | undefined
+  ehEstimado: (codarea: string) => boolean
   onFilho: (r: Regiao) => void
   vazio: boolean
 }) {
@@ -827,7 +864,7 @@ function Ranking({
                 <span className="mr-2 text-faint tabular-nums">{i + 1}</span>
                 {f.nome}
               </span>
-              <Selo nivel={f.n} />
+              <Selo nivel={f.n} estimado={ehEstimado(f.id)} />
             </button>
           </li>
         ))}
@@ -839,7 +876,7 @@ function Ranking({
       )}
       {filhos.length > todos.length && (
         <p className="mt-3 text-[11px] text-faint">
-          {filhos.length - todos.length} sem dados (fora do modelo por histórico insuficiente).
+          {filhos.length - todos.length} sem dados (fora do modelo e sem vizinhos próximos).
         </p>
       )}
     </>
@@ -855,6 +892,10 @@ function Legenda() {
           {n.rotulo}
         </span>
       ))}
+      <span className="flex items-center gap-1.5 whitespace-nowrap" title="Tom mais claro: estimado pela vizinhança">
+        <i className="h-2.5 w-2.5 rounded-sm opacity-50" style={{ background: NIVEIS[2].cor, boxShadow: SOMBRA }} />
+        Estimado*
+      </span>
       <span className="flex items-center gap-1.5 whitespace-nowrap">
         <i className="h-2.5 w-2.5 rounded-sm" style={{ background: SEM_DADOS.cor, boxShadow: SOMBRA }} />
         {SEM_DADOS.rotulo}

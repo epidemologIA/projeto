@@ -1,5 +1,3 @@
-import time
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -38,13 +36,6 @@ class PreditorMapaFake:
         return {1: {"y": float(np.log1p(casos))}}
 
 
-def esperar(mapa, limite=5.0):
-    inicio = time.time()
-    while not mapa.previsao.pronta and time.time() - inicio < limite:
-        time.sleep(0.01)
-    assert mapa.previsao.pronta, mapa.previsao.erro
-
-
 def test_niveis_de_fronteiras():
     inc = np.array([0, 9.9, 10, 30, 59, 60, 99, 100, 500])
     assert list(niveis_de(inc, np.full(9, 100.0))) == [
@@ -63,15 +54,25 @@ def test_niveis_observados_por_semana():
     assert mapa.estados(202642) == {"PB": "surto", "PE": "atencao"}
 
 
-def test_previsao_proxima_semana():
+def test_previsao_calculada_por_uf_sob_demanda():
     mapa = Mapa(PreditorMapaFake())
-    assert mapa.estados(202643) is None  # ainda não calculada
-    mapa.iniciar_previsao()
-    esperar(mapa)
-    assert mapa.municipios("PB", 202643) == {250750: "alerta"}  # 250400 sem previsão
+    assert mapa.estados(202643) == {}  # nenhuma UF calculada ainda
+    assert mapa.municipios("PB", 202643) == {250750: "alerta"}  # calcula PB (250400 sem janela)
+    assert mapa.estados(202643) == {"PB": "alerta"}  # só PB até agora
+    assert mapa.info()["previsao"] == {"ufs_calculadas": ["PB"]}
     assert mapa.municipios("PE", 202643) == {261160: "surto"}
     assert mapa.estados(202643) == {"PB": "alerta", "PE": "surto"}
-    assert mapa.info()["previsao"] == {"pronta": True, "progresso": 1.0, "erro": None}
+
+
+def test_previsao_uf_e_guardada():
+    preditor = PreditorMapaFake()
+    chamadas = []
+    original = preditor._prever_mun
+    preditor._prever_mun = lambda m, s: chamadas.append(m) or original(m, s)
+    mapa = Mapa(preditor)
+    mapa.municipios("PB", 202643)
+    mapa.municipios("PB", 202643)
+    assert sorted(chamadas) == [250400, 250750]  # uma vez por município, não por pedido
 
 
 @pytest.fixture
@@ -98,13 +99,45 @@ def test_endpoints_do_mapa(mapa_client):
     assert mapa_client.get("/api/mapa/municipios/XX").status_code == 404
 
 
-def test_endpoint_previsao_em_calculo_e_pronta(mapa_client):
-    from app.mapa import obter_mapa
-
-    r = mapa_client.get("/api/mapa/estados?semana=202643")
-    assert r.status_code in (200, 202)  # 202 enquanto a thread calcula
-    mapa = obter_mapa(mapa_client.application.extensions["preditor"], iniciar_previsao=False)
-    esperar(mapa)
+def test_endpoint_previsao_por_uf(mapa_client):
     r = mapa_client.get("/api/mapa/estados?semana=202643").json
-    assert r["tipo"] == "previsao"
-    assert r["regioes"] == [{"codigo": "PB", "nivel": "alerta"}, {"codigo": "PE", "nivel": "surto"}]
+    assert r["tipo"] == "previsao" and r["regioes"] == []
+    r = mapa_client.get("/api/mapa/municipios/PE?semana=202643").json
+    com_modelo = [x for x in r["regioes"] if not x.get("estimado")]
+    assert r["tipo"] == "previsao" and com_modelo == [{"codigo": 261160, "nivel": "surto"}]
+    r = mapa_client.get("/api/mapa/estados?semana=202643").json
+    assert r["regioes"] == [{"codigo": "PE", "nivel": "surto"}]
+
+
+def test_municipios_fora_do_modelo_herdam_nivel_dos_vizinhos():
+    # 250100 fica a ~10 km de 250750 e 250400; 250200 está a mais de 100 km de todos
+    coord = pd.DataFrame(
+        [
+            (250750, "PB", -7.12, -34.86),
+            (250400, "PB", -7.20, -34.90),
+            (261160, "PE", -8.05, -34.90),
+            (250100, "PB", -7.15, -34.95),
+            (250200, "PB", -6.00, -38.50),
+        ],
+        columns=["mun6", "uf", "lat", "lon"],
+    )
+    mapa = Mapa(PreditorMapaFake(), coordenadas=coord)
+    # SE 42: vizinhos 250750 (surto=4), 250400 (baixo=0), 261160 (atencao=2) → média 2 → atencao
+    assert mapa.municipios_estimados("PB", 202642) == {250100: "atencao"}
+    assert 250200 not in mapa.municipios_estimados("PB", 202642)  # longe demais: sem nível
+    assert 250100 not in mapa.municipios("PB", 202642)  # só os com modelo
+
+
+def test_endpoint_marca_estimados(app):
+    from app.mapa import Mapa as M
+
+    preditor = PreditorMapaFake()
+    coord = pd.DataFrame(
+        [(250750, "PB", -7.12, -34.86), (250400, "PB", -7.2, -34.9), (250100, "PB", -7.15, -34.95)],
+        columns=["mun6", "uf", "lat", "lon"],
+    )
+    preditor._mapa_epidemia = M(preditor, coordenadas=coord)
+    app.extensions["preditor"] = preditor
+    r = app.test_client().get("/api/mapa/municipios/PB?semana=202642").json
+    # vizinhos 250750 (surto=4) e 250400 (baixo=0) → média 2 → atencao
+    assert {"codigo": 250100, "nivel": "atencao", "estimado": True} in r["regioes"]

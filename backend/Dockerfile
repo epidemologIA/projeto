@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project
 
 COPY app ./app
-COPY wsgi.py gunicorn.conf.py ./
+COPY wsgi.py ./
 
 RUN useradd --create-home --uid 1000 appuser
 USER appuser
