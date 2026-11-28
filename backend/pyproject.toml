@@ -15,7 +15,7 @@ dependencies = [
     "pyarrow>=26.0.1",
     "python-dotenv>=1.2.4",
     "scikit-learn>=1.9.1",
-    "xgboost-cpu>=3.3.0",
+    "xgboost-cpu==3.3.0",
 ]
 
 [dependency-groups]
