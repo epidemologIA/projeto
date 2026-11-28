@@ -3,6 +3,7 @@ import { Header } from './components/Header'
 import Farmacias from './pages/Farmacias'
 import Inicio from './pages/Inicio'
 import Mapa from './pages/Mapa'
+import RedeNeural from './pages/RedeNeural'
 import Sobre from './pages/Sobre'
 import WhatsApp from './pages/WhatsApp'
 
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="/whatsapp/:modo" element={<WhatsApp />} />
         <Route path="/farmacias" element={<Farmacias />} />
         <Route path="/sobre" element={<Sobre />} />
+        <Route path="/rede-neural" element={<RedeNeural />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

@@ -10,7 +10,7 @@ export default function Inicio() {
 
   return (
     <main className="flex h-full flex-col bg-bg px-5 pb-4 pt-[72px]">
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
         {ORDEM.map((d) => (
           <Cartao key={d} doenca={d} aberto={ativa === d} onAbrir={() => setAtiva(d)} />
         ))}
@@ -69,7 +69,7 @@ function Cartao({ doenca, aberto, onAbrir }: { doenca: Doenca; aberto: boolean; 
         <Link
           to={`/mapa?doenca=${doenca}`}
           className={`block font-bold uppercase leading-[0.85] tracking-tight transition-colors ${
-            aberto ? 'text-[clamp(48px,8vw,120px)] text-ink' : 'text-[clamp(20px,2.4vw,48px)] break-all text-faint hover:text-muted'
+            aberto ? 'text-[clamp(28px,5.5vw,104px)] break-words text-ink' : 'text-[clamp(20px,2.4vw,48px)] break-all text-faint hover:text-muted'
           }`}
         >
           {info.nome}

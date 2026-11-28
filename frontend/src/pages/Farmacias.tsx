@@ -25,9 +25,9 @@ export default function Farmacias() {
           </p>
           <ul className="mt-4 space-y-2 text-[14px]">
             {[
-              'Tendências de busca no Google Trends',
-              'Variação nas vendas de medicamentos (ANVISA)',
-              'Condições meteorológicas (INMET)',
+              'Previsão de casos para as próximas 4 semanas e nível de alerta',
+              'Variação nas vendas de medicamentos controlados (ANVISA)',
+              'Condições meteorológicas (NASA POWER)',
               'Comparação com o mesmo período de anos anteriores',
             ].map((t) => (
               <li key={t} className="flex gap-2.5">

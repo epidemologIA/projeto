@@ -2,9 +2,9 @@ import type { ReactNode } from 'react'
 
 export function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[110px_1fr] gap-3 border-t border-white/10 py-2.5 text-[13px]">
+    <div className="grid grid-cols-[90px_minmax(0,1fr)] gap-3 sm:grid-cols-[110px_minmax(0,1fr)] border-t border-white/10 py-2.5 text-[13px]">
       <div className="text-muted">{rotulo}</div>
-      <div className="font-medium">{children}</div>
+      <div className="min-w-0 font-medium [overflow-wrap:anywhere]">{children}</div>
     </div>
   )
 }
@@ -37,7 +37,7 @@ export function Aviso({ tipo, children }: { tipo: 'ok' | 'erro'; children: React
   return (
     <div
       role={tipo === 'erro' ? 'alert' : 'status'}
-      className={`rounded-[8px] border px-4 py-3 text-[14px] ${
+      className={`rounded-[8px] border px-4 py-3 text-[14px] [overflow-wrap:anywhere] ${
         tipo === 'ok' ? 'border-ok/40 bg-ok/10 text-[#a7d8b5]' : 'border-alert/40 bg-alert/10 text-[#f4a5a7]'
       }`}
     >

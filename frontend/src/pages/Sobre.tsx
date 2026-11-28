@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom'
 import { MARCA } from '../config'
 
 const ETAPAS = [
-  ['01', 'Sinais', 'Vendas de medicamentos (ANVISA/SNGPC), buscas no Google Trends e clima (INMET), semana a semana.'],
-  ['02', 'Modelo', 'Redes LSTM treinadas com o histórico de notificações do SINAN aprendem quais padrões antecedem surtos.'],
-  ['03', 'Alerta', 'Regiões com sinais atípicos ficam em vermelho no mapa e disparam avisos por WhatsApp e relatórios para farmácias.'],
+  ['01', 'Sinais', 'Casos de dengue, chikungunya e zika notificados no SINAN e clima semanal (NASA POWER) de 2.409 municípios.'],
+  ['02', 'Modelo', 'Um modelo XGBoost treinado com 2017 a 2023 prevê os casos de 1 a 4 semanas à frente e a chance de surto. Uma rede GRU teve o mesmo desempenho nos testes.'],
+  ['03', 'Alerta', 'Regiões com risco alto ganham cor mais forte no mapa e disparam avisos por WhatsApp e relatórios para farmácias.'],
 ] as const
 
 export default function Sobre() {
@@ -35,25 +35,25 @@ export default function Sobre() {
           <section>
             <div className="rotulo text-accent-text">Por que funciona</div>
             <p className="mt-4 leading-relaxed text-muted">
-              Estudos mostram que a venda de medicamentos sem receita acompanha — e às vezes antecede — os
-              dados clínicos. Na França, as vendas previram a síndrome gripal com 1 a 3 semanas de
-              antecedência. São indicadores <b className="text-ink">indiretos</b>: por isso o modelo é
-              calibrado com as notificações oficiais.
+              Chuva e calor criam criadouros do mosquito, e os casos das últimas semanas mostram se a
+              transmissão está subindo. O modelo junta os dois sinais e corrige o atraso das notificações:
+              usa só o que já tinha sido notificado em cada semana, como acontece na vida real. Vendas de
+              medicamentos foram testadas, mas <b className="text-ink">não</b> melhoraram a previsão.
             </p>
           </section>
           <section>
             <div className="rotulo text-accent-text">Fontes de dados</div>
             <ul className="mt-4 divide-y divide-white/10 border-y border-white/10 text-[14px]">
               {[
-                ['Vendas em farmácias', 'ANVISA · SNGPC'],
-                ['Clima', 'INMET · dados históricos'],
                 ['Casos notificados', 'Ministério da Saúde · SINAN'],
-                ['Buscas', 'Google Trends'],
+                ['Clima', 'NASA POWER · semanal'],
+                ['Vendas de controlados (relatórios)', 'ANVISA · SNGPC'],
+                ['População', 'IBGE'],
                 ['Malhas geográficas', 'IBGE'],
               ].map(([a, b]) => (
-                <li key={a} className="flex justify-between py-2.5">
+                <li key={a} className="flex justify-between gap-4 py-2.5">
                   <span>{a}</span>
-                  <span className="text-muted">{b}</span>
+                  <span className="text-right text-muted">{b}</span>
                 </li>
               ))}
             </ul>
