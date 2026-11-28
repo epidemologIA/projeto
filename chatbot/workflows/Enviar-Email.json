@@ -1,0 +1,407 @@
+{
+  "name": "Enviar-Email",
+  "nodes": [
+    {
+      "id": "6f1c1d0e-2b7a-4a55-9d35-0a1f6f0e7c01",
+      "name": "Formulario",
+      "webhookId": "e7b2a4c1-5d3f-4c8e-9a61-3f0b7d2c8e10",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Relatório de demanda por e-mail",
+        "formDescription": "Gera o relatório de demanda da farmácia com a previsão do modelo e envia por e-mail, de epidemiahackia@gmail.com, com o PDF em anexo. Assunto e mensagem são opcionais.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "CNPJ da farmácia",
+              "placeholder": "11.222.333/0001-81",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Para",
+              "fieldType": "email",
+              "placeholder": "farmacia@exemplo.com.br",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Assunto (opcional)"
+            },
+            {
+              "fieldLabel": "Mensagem (opcional)",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "enviar-email"
+        }
+      }
+    },
+    {
+      "id": "e89ff993-09d5-43e3-860c-4694564598c2",
+      "name": "Preparar Consulta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Endereço da API do modelo (branch api-relatorio), visto de dentro do container do n8n (container arbo-api-forward, ver README).\nconst API = 'http://api:8000';\nconst f = $input.first().json;\nconst cnpj = String(f['CNPJ da farmácia'] ?? '').replace(/\\D/g, ''); // a API só quer os dígitos\nreturn [{ json: {\n  api: API, cnpj, para: String(f.Para ?? '').trim(),\n  assunto: String(f['Assunto (opcional)'] ?? '').trim(), mensagem: String(f['Mensagem (opcional)'] ?? '').trim(),\n  url_relatorio: `${API}/api/relatorios/farmacias/${encodeURIComponent(cnpj)}`,\n} }];\n"
+      }
+    },
+    {
+      "id": "d979dbaf-da02-418c-b36c-470a74bce345",
+      "name": "Buscar Relatório",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $json.url_relatorio }}",
+        "options": {
+          "timeout": 90000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "00ded140-965e-4639-84a2-3d76a22cd79e",
+      "name": "Relatório OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4506d975-5468-4a13-8c2d-d842b92a05ea",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fa91c5df-89c1-4da6-8e99-82ffa7cf0b91",
+      "name": "Gerar PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $('Preparar Consulta').first().json.api }}/api/relatorios/pdf",
+        "method": "POST",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Buscar Relatório').first().json.body) }}",
+        "options": {
+          "timeout": 200000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "file",
+              "outputPropertyName": "relatorio"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ac4cddc6-beb6-417d-b07d-b045705f2c14",
+      "name": "PDF OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "22d81a9f-8e7e-41fa-af73-6ddd6e9a69db",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3cd71533-0ed9-48f7-a544-d35cf50c8ea0",
+      "name": "Montar E-mail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Assunto, corpo e avisos do e-mail a partir do JSON do relatório (só o que a API devolveu; nada é inventado).\nconst r = $('Buscar Relatório').first().json.body;\nconst q = $('Preparar Consulta').first().json;\nconst pdf = $input.first();\n\nconst DIA = 864e5;\nconst inicio = (ano, se) => { const j4 = new Date(Date.UTC(ano, 0, 4)); return new Date(Date.UTC(ano, 0, 4 - j4.getUTCDay()) + (se - 1) * 7 * DIA); }; // semana epidemiológica -> domingo\nconst dm = (t) => `${String(t.getUTCDate()).padStart(2, '0')}/${String(t.getUTCMonth() + 1).padStart(2, '0')}`;\nconst periodo = (ano, se) => `${dm(inicio(ano, se))} a ${dm(new Date(inicio(ano, se).getTime() + 6 * DIA))}`;\n\nconst cid = `${r.farmacia.cidade}/${r.farmacia.estado}`;\nconst pico = r.previsao.reduce((m, p) => (p.valor > m.valor ? p : m));\nconst ano = (se) => (se < r.semana ? r.ano + 1 : r.ano); // a previsão pode virar o ano\nconst prim = r.previsao[0], ult = r.previsao[r.previsao.length - 1], varias = r.previsao.length > 1;\nconst variacao = pico.media ? Math.round((pico.valor / pico.media - 1) * 100) : 0;\nconst NIVEL = { baixo: 'Baixo', estavel: 'Estável', atencao: 'Atenção', alerta: 'Alerta', surto: 'Surto' }[r.nivel_alerta] ?? r.nivel_alerta;\nconst fimPrev = inicio(ano(ult.semana), ult.semana).getTime() + 7 * DIA;\nconst jaPassou = Date.parse(r.emitido_em) >= fimPrev;\n\n// avisos: o que o relatório não traz ou traz de outro jeito (o template omite sozinho as seções sem dados)\nconst avisos = [];\navisos.push(`Os dados do modelo vão até a SE ${r.semana}/${r.ano} (${periodo(r.ano, r.semana)}) e a previsão ` +\n  (varias ? `cobre da SE ${prim.semana} (${periodo(ano(prim.semana), prim.semana)}) à SE ${ult.semana} (${periodo(ano(ult.semana), ult.semana)})`\n          : `é para a SE ${prim.semana} (${periodo(ano(prim.semana), prim.semana)})`) +\n  (jaPassou ? `; ${varias ? 'essas semanas já haviam terminado' : 'essa semana já havia terminado'} na data de emissão do relatório.` : '.'));\nif (!r.buscas?.length) avisos.push('Não há dados de buscas na internet (Google Trends): a seção foi omitida.');\nif (r.vendas?.length) avisos.push('As vendas cobrem só medicamentos controlados (SNGPC), sem antitérmicos, soro de reidratação nem repelentes; as recomendações de estoque vêm da previsão de casos, não de vendas.');\nelse avisos.push('Não há dados de vendas de medicamentos: a seção foi omitida.');\nif (r.previsao.length < 4) avisos.push(`A previsão tem ${r.previsao.length} ponto${varias ? 's' : ''}, e não as 4 semanas do relatório-modelo.`);\nif (!r.macro_regiao) avisos.push('A macrorregião de saúde da farmácia não está cadastrada: a linha foi omitida da capa.');\nif (!r.clima) avisos.push('Não há dados de clima: a seção foi omitida.');\nif (!r.historico?.length) avisos.push('Não há histórico de anos anteriores: a seção foi omitida.');\nif (!r.doencas?.length) avisos.push('Não há a situação por doença: a tabela ficou vazia.');\n\nconst assunto = q.assunto || `Relatório de Demanda Farmacêutica · ${cid} · SE ${r.semana}/${r.ano}`;\nconst abertura = q.mensagem || [\n  'Olá,', '',\n  `Segue em anexo o Relatório de Demanda Farmacêutica de ${r.farmacia.nome} (${cid}), gerado pela plataforma epidemIA a partir da previsão do modelo de arboviroses (dengue, chikungunya e zika somadas).`, '',\n  `Em resumo: nível de alerta ${NIVEL}, variação prevista de ${variacao > 0 ? '+' : ''}${variacao}% em relação à média histórica (SE ${pico.semana}) e confiança de ${Math.round(r.confianca * 100)}%.`,\n].join('\\n');\nconst corpo = `${abertura}\\n\\nObservações desta edição:\\n${avisos.map((x) => `- ${x}`).join('\\n')}\\n\\nAtenciosamente,\\nepidemIA`;\n\nconst nomeArquivo = `relatorio-${r.farmacia.cnpj}-${r.ano}SE${r.semana}.pdf`;\nreturn [{ json: { para: q.para, assunto, corpo, avisos, cidade_uf: cid, semana: r.semana, ano: r.ano, nivel: NIVEL, arquivo: nomeArquivo },\n  binary: { relatorio: { ...pdf.binary.relatorio, fileName: nomeArquivo, mimeType: 'application/pdf' } } }];\n"
+      }
+    },
+    {
+      "id": "0b9d5c42-8e1f-4b7a-a3c6-52d41e9f7a02",
+      "name": "Enviar E-mail",
+      "webhookId": "250a602e-1ebe-4c52-9439-a4158a9b2e0f",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "onError": "continueErrorOutput",
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "epidemiahackia@gmail.com",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.assunto }}",
+        "emailFormat": "text",
+        "text": "={{ $json.corpo }}",
+        "options": {
+          "appendAttribution": false,
+          "fileAttachments": "={{ Object.keys($binary ?? {}).join(',') }}"
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "Gpd8JG3AAOCHzbEP",
+          "name": "SMTP epidemIA"
+        }
+      }
+    },
+    {
+      "id": "022c2a15-0da2-45f7-b50e-8135faf1a5ab",
+      "name": "Resposta do Formulário",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Tela final do formulário quando o e-mail saiu.\nconst m = $('Montar E-mail').first().json;\nreturn [{ json: { titulo: 'Relatório enviado', mensagem:\n  `O relatório de ${m.cidade_uf} (SE ${m.semana}/${m.ano}, nível ${m.nivel}) foi enviado para ${m.para}, com o PDF ${m.arquivo} em anexo.\\n\\nObservações desta edição:\\n${m.avisos.map((x) => `- ${x}`).join('\\n')}` } }];\n"
+      }
+    },
+    {
+      "id": "34b86ba7-4bfa-48b4-a891-f2acbcd7d053",
+      "name": "Concluir Formulário",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "={{ $json.titulo }}",
+        "completionMessage": "={{ $json.mensagem }}",
+        "options": {}
+      },
+      "webhookId": "4485d052-9be0-40f4-a776-b2c04bd42253"
+    },
+    {
+      "id": "c401552c-4b19-4ca6-81f3-ae362dc2e959",
+      "name": "Montar Erro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        224
+      ],
+      "parameters": {
+        "jsCode": "// Tela final do formulário quando algo falhou; nenhum e-mail sai nesses caminhos.\nconst q = $('Preparar Consulta').first().json;\nconst e = $input.first().json;\nconst texto = (typeof e.body === 'object' && e.body ? e.body.message : '') || '';\nlet msg;\nif ($('Montar E-mail').isExecuted) msg = `O relatório foi gerado, mas o envio do e-mail falhou: ${e.error?.message ?? e.message ?? 'erro desconhecido'}`;\nelse if ($('Gerar PDF').isExecuted) msg = `Não foi possível gerar o PDF (a API respondeu ${e.statusCode ?? 'sem resposta'}). Confira o compilador LaTeX (tectonic) no servidor da API.`;\nelse if (e.statusCode === undefined) msg = 'Não consegui falar com a API do modelo. Confira se ela está no ar e se o container arbo-api-forward está rodando (README).';\nelse if (e.statusCode === 404) msg = `${texto || 'Não encontrado.'} Confira o CNPJ (${q.cnpj || 'vazio'}); a farmácia precisa estar cadastrada na API.`;\nelse if (e.statusCode === 422) msg = `O modelo não tem dados suficientes para o relatório desta farmácia. ${texto}`.trim();\nelse msg = `A API do modelo respondeu ${e.statusCode}${texto ? `: ${texto}` : ''}. Tente de novo mais tarde.`;\nreturn [{ json: { titulo: 'Relatório não enviado', mensagem: `${msg}\\n\\nNenhum e-mail foi enviado.` } }];\n"
+      }
+    }
+  ],
+  "pinData": null,
+  "connections": {
+    "Formulario": {
+      "main": [
+        [
+          {
+            "node": "Preparar Consulta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Consulta": {
+      "main": [
+        [
+          {
+            "node": "Buscar Relatório",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Relatório": {
+      "main": [
+        [
+          {
+            "node": "Relatório OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relatório OK?": {
+      "main": [
+        [
+          {
+            "node": "Gerar PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar PDF": {
+      "main": [
+        [
+          {
+            "node": "PDF OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF OK?": {
+      "main": [
+        [
+          {
+            "node": "Montar E-mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar E-mail": {
+      "main": [
+        [
+          {
+            "node": "Enviar E-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar E-mail": {
+      "main": [
+        [
+          {
+            "node": "Resposta do Formulário",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar Erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resposta do Formulário": {
+      "main": [
+        [
+          {
+            "node": "Concluir Formulário",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar Erro": {
+      "main": [
+        [
+          {
+            "node": "Concluir Formulário",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "14ba91ab-9a9b-4865-b9b7-da8520aa9e52",
+  "meta": null,
+  "id": "JVgXIl8OSdRj6z8T",
+  "tags": []
+}
