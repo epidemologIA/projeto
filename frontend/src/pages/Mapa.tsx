@@ -248,7 +248,11 @@ export default function Mapa() {
             attribution={TILE_ATTR}
             // escurece via opacidade sobre o fundo preto (filtro CSS repinta a camada a cada quadro)
             opacity={0.36}
-            maxNativeZoom={17}
+            // Resolução reduzida: cada tile de 256 px é exibido como 512 px (um nível de zoom
+            // abaixo), então o mapa pede ~4x menos imagens. Acima do zoom 13 só amplia o que já tem.
+            tileSize={512}
+            zoomOffset={-1}
+            maxNativeZoom={13}
             bounds={LIMITES_BRASIL}
             updateWhenZooming={false}
             updateWhenIdle
