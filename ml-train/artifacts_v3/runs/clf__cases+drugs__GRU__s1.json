@@ -1,0 +1,1 @@
+{"task": "clf", "combo": "cases+drugs", "model": "GRU", "seed": 1, "n_train": 33478, "pr_auc": 0.5965857476983301, "roc_auc": 0.9134292961933962, "f1": 0.5658747300215983, "base_rate": 0.08264369757360807, "n_test": 17763, "secs": 1.7}

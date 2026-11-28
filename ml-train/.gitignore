@@ -1,0 +1,10 @@
+.venv/
+cache/
+__pycache__/
+.ipynb_checkpoints/
+artifacts_synth/
+artifacts/
+artifacts_delta/
+artifacts_v2/
+artifacts_v2_delta/
+models/
