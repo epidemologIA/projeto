@@ -27,3 +27,14 @@ USER appuser
 
 EXPOSE 8000
 CMD ["sh", "-c", "flask --app wsgi init-db && gunicorn --bind 0.0.0.0:8000 --workers 2 --access-logfile - wsgi:app"]
+
+# ---------- testes ----------
+FROM base AS test
+
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-install-project
+
+COPY . .
+
+CMD ["pytest", "-v", "--cov=app", "--cov-report=term-missing"]
