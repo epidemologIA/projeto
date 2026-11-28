@@ -48,4 +48,23 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     def health():
         return {"status": "ok"}
 
+    if app.config.get("ML_PRELOAD"):
+        _carregar_modelo(app)
+
     return app
+
+
+def _carregar_modelo(app: Flask) -> None:
+    """Carrega o modelo já na subida (com gunicorn --preload, uma vez só, antes dos workers).
+
+    Se falhar (arquivos do LFS ausentes etc.), a API sobe mesmo assim: os endpoints de previsão
+    respondem 503 e tentam carregar de novo na próxima requisição.
+    """
+    from .previsoes import ModeloIndisponivelError, obter_preditor
+
+    with app.app_context():
+        try:
+            obter_preditor()
+            app.logger.warning("Modelo de previsão carregado de %s", app.config["ML_DIR"])
+        except ModeloIndisponivelError as exc:
+            app.logger.error("Modelo não carregado na subida: %s", exc)

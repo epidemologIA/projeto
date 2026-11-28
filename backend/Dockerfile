@@ -34,7 +34,10 @@ RUN useradd --create-home --uid 1000 appuser
 USER appuser
 
 EXPOSE 8000
-CMD ["sh", "-c", "flask --app wsgi init-db && gunicorn --bind 0.0.0.0:8000 --workers 2 --access-logfile - wsgi:app"]
+# 1 processo com threads: o modelo ocupa ~3 GB e cada worker teria a sua cópia. --preload carrega
+# o modelo uma vez antes de atender (ML_PRELOAD=1); --timeout cobre previsões de UF (~20 s).
+ENV ML_PRELOAD=1
+CMD ["sh", "-c", "ML_PRELOAD=0 flask --app wsgi init-db && gunicorn --bind 0.0.0.0:8000 --workers 1 --threads 8 --preload --timeout 300 --access-logfile - wsgi:app"]
 
 # ---------- testes ----------
 FROM base AS test

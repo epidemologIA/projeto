@@ -36,6 +36,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 120s # o modelo leva ~45 s para carregar na subida
 
   web:
     build:
