@@ -89,12 +89,13 @@ export interface Nivel {
 }
 
 export const NIVEIS: Nivel[] = [
-  // Verde pastel = seguro → azul mais escuro = maior risco
-  { rotulo: 'Abaixo do esperado', cor: '#BFE3C8', texto: '#BFE3C8', contraste: '#0B2A6B', ordem: 0 },
-  { rotulo: 'Estável', cor: '#DCE9F7', texto: '#DCE9F7', contraste: '#0B2A6B', ordem: 1 },
-  { rotulo: 'Atenção', cor: '#1E6FD9', texto: '#6EA8F5', contraste: '#FFFFFF', ordem: 2 },
-  { rotulo: 'Alerta', cor: '#0B2A6B', texto: '#8FB0F0', contraste: '#FFFFFF', ordem: 3 },
-  { rotulo: 'Surto provável', cor: '#1B0F47', texto: '#B3A3F5', contraste: '#FFFFFF', ordem: 4 },
+  // Verde pastel = seguro → azul mais escuro = maior risco.
+  // Versões esmaecidas (≈30% de cinza) de #BFE3C8, #DCE9F7, #1E6FD9, #0B2A6B e #1B0F47.
+  { rotulo: 'Abaixo do esperado', cor: '#A9C7B2', texto: '#A9C7B2', contraste: '#22324F', ordem: 0 },
+  { rotulo: 'Estável', cor: '#C3CDD8', texto: '#C3CDD8', contraste: '#22324F', ordem: 1 },
+  { rotulo: 'Atenção', cor: '#5279AE', texto: '#8DA8CF', contraste: '#FFFFFF', ordem: 2 },
+  { rotulo: 'Alerta', cor: '#33466B', texto: '#8E9EC0', contraste: '#FFFFFF', ordem: 3 },
+  { rotulo: 'Surto provável', cor: '#3B3459', texto: '#A69EC9', contraste: '#FFFFFF', ordem: 4 },
 ]
 
 export function nivel(variacaoPct: number): Nivel {

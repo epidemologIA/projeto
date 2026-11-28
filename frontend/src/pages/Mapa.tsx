@@ -524,7 +524,7 @@ function CamadaRegioes({
       const sel = id === selecionado
       return {
         fillColor: cor,
-        fillOpacity: esmaecida ? 0.18 : 0.85,
+        fillOpacity: esmaecida ? 0.15 : 0.72,
         color: sel ? COR.destaque : alfa(COR.texto, 0.3),
         weight: sel ? 2.5 : esmaecida ? 0.4 : 0.7,
       }
@@ -566,7 +566,32 @@ function Enquadrar({ malha }: { malha: Malha | null }) {
   useEffect(() => {
     if (!malha) return
     const b = L.geoJSON(malha).getBounds()
-    if (b.isValid()) map.flyToBounds(b, { paddingTopLeft: [400, 80], paddingBottomRight: [40, 100], duration: 0.8 })
+    if (!b.isValid()) return
+
+    const enquadrar = () => {
+      const { x: w, y: h } = map.getSize()
+      // Sem tamanho ainda (aba oculta, layout montando): tenta de novo quando o mapa redimensionar
+      if (w < 50 || h < 50) return false
+      // Recuo para o painel lateral e a barra de tempo, proporcional à tela —
+      // um recuo maior que o próprio mapa gera coordenadas NaN no Leaflet.
+      const esquerda = w > 900 ? 400 : Math.round(w * 0.08)
+      const baixo = h > 500 ? 100 : Math.round(h * 0.1)
+      map.flyToBounds(b, {
+        paddingTopLeft: [esquerda, Math.min(80, h * 0.12)],
+        paddingBottomRight: [Math.min(40, w * 0.05), baixo],
+        duration: 0.8,
+      })
+      return true
+    }
+
+    if (enquadrar()) return
+    const aoRedimensionar = () => {
+      if (enquadrar()) map.off('resize', aoRedimensionar)
+    }
+    map.on('resize', aoRedimensionar)
+    return () => {
+      map.off('resize', aoRedimensionar)
+    }
   }, [malha, map])
   return null
 }
