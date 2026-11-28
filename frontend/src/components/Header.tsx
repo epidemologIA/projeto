@@ -1,0 +1,90 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { MARCA } from '../config'
+
+export function Logo() {
+  return (
+    <Link to="/" className="flex items-center gap-2.5" aria-label={`${MARCA.nome} — início`}>
+      <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden>
+        <circle cx="16" cy="16" r="13" fill="none" stroke="#f07a45" strokeWidth="2.2" />
+        <circle cx="16" cy="16" r="7.5" fill="none" stroke="#f07a45" strokeOpacity=".45" strokeWidth="2" />
+        <circle cx="16" cy="16" r="3" fill="#f07a45" />
+      </svg>
+      <span className="text-[19px] font-bold tracking-[0.08em]">{MARCA.nome}</span>
+    </Link>
+  )
+}
+
+const linkCls = ({ isActive }: { isActive: boolean }) =>
+  `btn-ghost ${isActive ? 'bg-white/10' : ''}`
+
+function MenuWhatsApp() {
+  const [aberto, setAberto] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const { pathname } = useLocation()
+
+  useEffect(() => setAberto(false), [pathname])
+  useEffect(() => {
+    const fechar = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setAberto(false)
+    }
+    document.addEventListener('mousedown', fechar)
+    return () => document.removeEventListener('mousedown', fechar)
+  }, [])
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        className={`btn-ghost ${pathname.startsWith('/whatsapp') ? 'bg-white/10' : ''}`}
+        onClick={() => setAberto((v) => !v)}
+        aria-expanded={aberto}
+        aria-haspopup="menu"
+      >
+        WhatsApp
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {aberto && (
+        <div role="menu" className="painel absolute right-0 top-full mt-2 w-56 overflow-hidden p-1.5">
+          <Link role="menuitem" to="/whatsapp/cadastro" className="block rounded-md px-3 py-2.5 hover:bg-white/8">
+            <div className="text-[14px] font-medium">Cadastrar</div>
+            <div className="text-[12px] text-muted">Receba alertas da sua região</div>
+          </Link>
+          <Link role="menuitem" to="/whatsapp/consulta" className="block rounded-md px-3 py-2.5 hover:bg-white/8">
+            <div className="text-[14px] font-medium">Consultar cadastro</div>
+            <div className="text-[12px] text-muted">Alterar ou cancelar alertas</div>
+          </Link>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function Header() {
+  return (
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-[1000] flex items-center justify-between px-5 py-3.5">
+      <div className="pointer-events-auto">
+        <Logo />
+      </div>
+      <nav className="pointer-events-auto flex items-center gap-1 rounded-[10px] bg-bg/40 p-1 backdrop-blur-sm">
+        <NavLink to="/mapa" className={linkCls}>
+          Mapa
+        </NavLink>
+        <MenuWhatsApp />
+        <NavLink to="/farmacias" className={linkCls}>
+          Farmácias
+        </NavLink>
+        <NavLink to="/sobre" className={linkCls}>
+          Sobre
+        </NavLink>
+        <NavLink to="/gerenciar" className={linkCls}>
+          Gerenciar
+        </NavLink>
+        <Link to="/whatsapp/cadastro" className="btn-accent ml-2">
+          Receber alertas
+        </Link>
+      </nav>
+    </header>
+  )
+}

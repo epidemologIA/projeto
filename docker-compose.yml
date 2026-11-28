@@ -33,6 +33,15 @@ services:
       timeout: 3s
       retries: 10
 
+  web:
+    build:
+      context: ./frontend
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
   # Roda a suíte de testes contra um banco Postgres separado (vigilancia_test).
   # Uso: docker compose run --rm tests
   tests:
