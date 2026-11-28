@@ -39,6 +39,9 @@ export function Header() {
         <NavLink to="/farmacias" className={linkCls}>
           Farmácias
         </NavLink>
+        <NavLink to="/rede-neural" className={linkCls}>
+          Rede neural
+        </NavLink>
         <NavLink to="/sobre" className={linkCls}>
           Sobre
         </NavLink>
