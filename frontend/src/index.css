@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+@theme {
+  /* Cores do site (espelhadas em src/tema.ts) */
+  --color-bg: #090c0a;
+  --color-bg-2: #0f1311;
+  --color-ink: #efede6;
+  --color-muted: #9a9d96;
+  --color-faint: #5d625c;
+  --color-line: #292e29;
+  --color-accent: #1e76e1; /* azul do "IA" da logo */
+  --color-accent-hover: #2490fc; /* azul do brilho/pontos da logo */
+  --color-accent-text: #2490fc; /* mais claro: legível como texto no fundo escuro */
+  --color-accent-2: #7ce8c4; /* verde-água dos pontos da logo */
+  --color-alert: #e5484d;
+  --color-ok: #4f9d69;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    font-size: 15px;
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-bg);
+  }
+}
+
+/* Painel translúcido */
+@utility painel {
+  /* sem backdrop-blur: sobre o mapa ele é recalculado a cada quadro de pan/zoom */
+  @apply rounded-[14px] border border-white/10 bg-[rgb(15_18_17/0.9)];
+}
+
+/* Rótulo pequeno em caixa alta */
+@utility rotulo {
+  @apply text-[11px] font-medium uppercase tracking-[0.14em];
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-[5px] px-3.5 py-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-accent {
+  @apply btn bg-accent text-white hover:bg-accent-hover;
+}
+@utility btn-ghost {
+  @apply btn text-ink hover:bg-white/8;
+}
+@utility btn-line {
+  @apply btn border border-white/15 text-ink hover:border-white/30 hover:bg-white/5;
+}
+@utility btn-danger {
+  @apply btn border border-alert/40 text-alert hover:bg-alert/10;
+}
+
+@utility campo {
+  @apply w-full rounded-[6px] border border-white/12 bg-black/30 px-3 py-2.5 text-[15px] text-ink placeholder:text-faint outline-none transition-colors focus:border-accent disabled:opacity-60;
+}
+
+@layer components {
+  .campo[aria-invalid="true"] {
+    border-color: var(--color-alert);
+  }
+  select.campo {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-repeat: no-repeat;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239a9d96' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+  }
+  select.campo option {
+    background: var(--color-bg-2);
+  }
+}
+
+/* Leaflet no tema escuro */
+.leaflet-interactive:focus {
+  outline: none;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+}
+
+.leaflet-container {
+  background: var(--color-bg);
+  font-family: var(--font-sans);
+}
+.leaflet-tooltip.tooltip-regiao {
+  @apply rounded-md border border-white/10 bg-[rgb(18_20_22/0.92)] px-2.5 py-1.5 text-[12px] text-ink shadow-xl;
+}
+.leaflet-tooltip.tooltip-regiao::before {
+  display: none;
+}
+.leaflet-control-attribution {
+  background: rgb(9 12 10 / 0.7) !important;
+  color: var(--color-faint) !important;
+  font-size: 10px;
+}
+.leaflet-control-attribution a {
+  color: var(--color-muted) !important;
+}
+.leaflet-bar a {
+  background: rgb(18 20 22 / 0.9) !important;
+  color: var(--color-ink) !important;
+  border-color: rgb(255 255 255 / 0.1) !important;
+}
+
+input[type="range"].timeline {
+  @apply h-1 w-full cursor-pointer appearance-none rounded-full bg-white/15;
+  accent-color: var(--color-accent);
+}
+input[type="range"].timeline::-webkit-slider-thumb {
+  @apply h-4 w-4 appearance-none rounded-full border-2 border-bg bg-accent;
+}
+input[type="range"].timeline::-moz-range-thumb {
+  @apply h-4 w-4 rounded-full border-2 border-bg bg-accent;
+}
