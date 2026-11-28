@@ -3,7 +3,7 @@ import 'leaflet/dist/leaflet.css'
 import type { Feature, Geometry } from 'geojson'
 import L, { type PathOptions } from 'leaflet'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { GeoJSON, MapContainer, Pane, Polygon, TileLayer, useMap, ZoomControl } from 'react-leaflet'
+import { GeoJSON, MapContainer, Pane, Polygon, useMap, ZoomControl } from 'react-leaflet'
 import { useSearchParams } from 'react-router-dom'
 import { GraficoSerie } from '../components/Grafico'
 import { Abas } from '../components/ui'
@@ -27,9 +27,6 @@ interface Regiao {
   nome: string
 }
 
-// Basemap de satélite (Esri, sem chave), escurecido pela opacidade da camada
-const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services'
-const TILE_ATTR = 'Imagens &copy; Esri, Maxar, Earthstar Geographics'
 const RENDERER = L.canvas({ padding: 0.3, tolerance: 2 })
 const RENDERER_MASCARA = L.canvas({ padding: 0.3, pane: 'mascara' })
 const LIMITE_RANKING = 60
@@ -46,8 +43,6 @@ const MUNDO: L.LatLngTuple[] = [
   [85, -180],
 ]
 
-type Base = 'satelite' | 'simples'
-const CHAVE_BASE = 'epidemia:mapa-base'
 
 /** Município do IBGE (7 dígitos) → código de 6 dígitos usado pelo modelo. */
 const mun6De = (codarea: string) => Number(codarea.slice(0, 6))
@@ -63,10 +58,6 @@ export default function Mapa() {
   const [tocando, setTocando] = useState(false)
   const [aba, setAba] = useState<Aba>('geral')
   const [municipioSel, setMunicipioSel] = useState<Regiao | null>(null)
-  const [base, setBase] = useState<Base>(() =>
-    localStorage.getItem(CHAVE_BASE) === 'simples' ? 'simples' : 'satelite',
-  )
-  useEffect(() => localStorage.setItem(CHAVE_BASE, base), [base])
 
   const [malhaUF, setMalhaUF] = useState<Malha | null>(null)
   const [infoUF, setInfoUF] = useState<Map<string, EstadoInfo>>(new Map())
@@ -311,26 +302,7 @@ export default function Mapa() {
         // Canvas em vez de SVG: um único elemento para centenas de municípios
         preferCanvas
         renderer={RENDERER}
-        // sem fade por tile: cada tile que chega viraria uma animação de opacidade
-        fadeAnimation={false}
       >
-        {base === 'satelite' && (
-          <TileLayer
-            url={`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`}
-            attribution={TILE_ATTR}
-            // escurece via opacidade sobre o fundo preto (filtro CSS repinta a camada a cada quadro)
-            opacity={0.36}
-            // Resolução reduzida: cada tile de 256 px é exibido como 512 px (um nível de zoom
-            // abaixo), então o mapa pede ~4x menos imagens. Acima do zoom 13 só amplia o que já tem.
-            tileSize={512}
-            zoomOffset={-1}
-            maxNativeZoom={13}
-            bounds={LIMITES_BRASIL}
-            updateWhenZooming={false}
-            updateWhenIdle
-            keepBuffer={2}
-          />
-        )}
         {malhaUF && (
           <CamadaRegioes
             key="uf"
@@ -356,18 +328,7 @@ export default function Mapa() {
             onClick={(id) => setMunicipioSel({ id, nome: nomesMun.get(id) ?? id })}
           />
         )}
-        {base === 'satelite' && (
-          <Pane name="rotulos" style={{ zIndex: 450, pointerEvents: 'none' }}>
-            <TileLayer
-              url={`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`}
-              opacity={0.55}
-              bounds={LIMITES_BRASIL}
-              updateWhenZooming={false}
-              updateWhenIdle
-            />
-          </Pane>
-        )}
-        {/* máscara: cobre tudo fora do Brasil (acima dos tiles e rótulos, abaixo dos painéis) */}
+        {/* máscara: cobre tudo fora do Brasil (abaixo dos painéis) */}
         {mascara && (
           <Pane name="mascara" style={{ zIndex: 460, pointerEvents: 'none' }}>
             <Polygon
@@ -381,27 +342,6 @@ export default function Mapa() {
         <Enquadrar malha={uf ? malhaMun : malhaUF} />
         <ZoomControl position="bottomright" />
       </MapContainer>
-
-      {/* ---------- base do mapa ---------- */}
-      <div className="painel absolute right-4 top-[72px] z-[500] flex p-1 text-[12px] font-medium">
-        {(
-          [
-            ['satelite', 'Satélite'],
-            ['simples', 'Simples'],
-          ] as [Base, string][]
-        ).map(([id, rotulo]) => (
-          <button
-            key={id}
-            onClick={() => setBase(id)}
-            aria-pressed={base === id}
-            className={`rounded-[8px] px-3 py-1.5 transition-colors ${
-              base === id ? 'bg-white/12 text-ink' : 'text-muted hover:text-ink'
-            }`}
-          >
-            {rotulo}
-          </button>
-        ))}
-      </div>
 
       {/* aviso enquanto a previsão é calculada */}
       {calculando && (
