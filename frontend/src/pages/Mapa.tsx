@@ -426,7 +426,7 @@ export default function Mapa() {
             if (!tocando && semana >= ultima) setSemana(1)
             setTocando((t) => !t)
           }}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-bg hover:bg-accent-hover"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover"
           aria-label={tocando ? 'Pausar' : 'Reproduzir evolução'}
         >
           {tocando ? (

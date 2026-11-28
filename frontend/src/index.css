@@ -8,10 +8,10 @@
   --color-muted: #9a9d96;
   --color-faint: #5d625c;
   --color-line: #292e29;
-  --color-accent: #f07a45;
-  --color-accent-hover: #f39a6e;
-  --color-accent-text: #f07a45;
-  --color-accent-2: #f39a6e;
+  --color-accent: #1e76e1; /* azul do "IA" da logo */
+  --color-accent-hover: #2490fc; /* azul do brilho/pontos da logo */
+  --color-accent-text: #2490fc; /* mais claro: legível como texto no fundo escuro */
+  --color-accent-2: #7ce8c4; /* verde-água dos pontos da logo */
   --color-alert: #e5484d;
   --color-ok: #4f9d69;
   --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
@@ -50,7 +50,7 @@
   @apply inline-flex items-center justify-center gap-2 rounded-[5px] px-3.5 py-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-accent {
-  @apply btn bg-accent text-bg hover:bg-accent-hover;
+  @apply btn bg-accent text-white hover:bg-accent-hover;
 }
 @utility btn-ghost {
   @apply btn text-ink hover:bg-white/8;

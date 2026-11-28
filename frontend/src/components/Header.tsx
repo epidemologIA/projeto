@@ -3,7 +3,7 @@ import { MARCA } from '../config'
 
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center" aria-label={`${MARCA.nome} — início`}>
+    <Link to="/" className="flex items-center rounded-[10px] bg-bg/75 px-2 py-1" aria-label={`${MARCA.nome} — início`}>
       {/* logo sem fundo (public/logo.png), exibida sobre o fundo do site */}
       <img src="/logo.png" alt={MARCA.nome} className="h-10 w-auto select-none" draggable={false} />
     </Link>

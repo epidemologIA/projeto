@@ -4,8 +4,8 @@
  * As cores dos níveis de risco ficam em src/lib/risco.ts (NIVEIS).
  */
 export const COR = {
-  destaque: '#F07A45',
-  destaqueHover: '#F39A6E',
+  destaque: '#1E76E1', // azul do "IA" da logo
+  destaqueHover: '#2490FC', // azul do brilho/pontos da logo
   fundo: '#090C0A',
   texto: '#EFEDE6',
   textoSuave: '#9A9D96',
