@@ -178,7 +178,7 @@ export function criarRede(cv: HTMLCanvasElement, ev: Eventos) {
     W = Math.max(900, box.width); dpr = Math.min(2, window.devicePixelRatio || 1)
     cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    const top = 112, bot = H - 28, cy = (top + bot) / 2
+    const top = 128, bot = H - 28, cy = (top + bot) / 2
     const xs = { in: 200, g1: W * 0.47, g2: W * 0.68, out: W * 0.88 }
     ctx.font = `11px ${MONO}`
     const panels: Painel[] = CAMADAS.map(c => {
@@ -190,7 +190,8 @@ export function criarRede(cv: HTMLCanvasElement, ev: Eventos) {
       if (c.mostra === 1) ys.push(cy)
       else for (let i = 0; i < c.mostra; i++) ys.push(top + 14 + (i * (bot - top - 28)) / (c.mostra - 1))
       const py = c.mostra === 1 ? cy - 56 : top - 4, ph = c.mostra === 1 ? 112 : bot - top + 8
-      return { ...c, x, ys, rect: [px, py - 58, pw, ph + 58], head: py - 50 }
+      // 16 px de folga entre a borda de cima e o título
+      return { ...c, x, ys, rect: [px, py - 74, pw, ph + 74], head: py - 50 }
     })
     const hub: Pt = [(xs.in + xs.g1) / 2 - 20, cy]
     const [pin, pg1, pg2, pout] = panels
@@ -280,7 +281,8 @@ export function criarRede(cv: HTMLCanvasElement, ev: Eventos) {
     if (!pausado && !reduz) relogio += dt
     if (!pausado) {
       if (fase === 'semanas') {
-        const e = (agora - t0) / 1000, k = Math.min(7, Math.floor(e / DUR_SEM))
+        // o quadro pode chegar com horário anterior a t0 (e < 0): sem o max, k = -1 e a animação quebra
+        const e = Math.max(0, (agora - t0) / 1000), k = Math.min(7, Math.floor(e / DUR_SEM))
         if (k !== semana || e < 0.02) {
           semana = k; ativ.in = entradasDaSemana(k); passoGRU(ativ.in); avisa()
           disparar('inHub', 26, 0.55)
@@ -384,7 +386,12 @@ export function criarRede(cv: HTMLCanvasElement, ev: Eventos) {
       }
     })
     // o feixe central é só um atalho de desenho: na rede, cada entrada liga a todos os neurônios da GRU 1
-    ctx.fillStyle = COR.textoSuave; ctx.font = `10.5px ${MONO}`; ctx.textAlign = 'center'
+    // fundo escuro atrás do rótulo para as linhas não passarem por cima do texto
+    ctx.font = `10.5px ${MONO}`; ctx.textAlign = 'center'
+    const lw = ctx.measureText('cada entrada liga').width + 16
+    ctx.fillStyle = 'rgba(9,12,10,0.88)'; ctx.strokeStyle = 'rgba(124,232,196,0.28)'; ctx.lineWidth = 1
+    roundRect(hub[0] - lw / 2, hub[1] + 32, lw, 34, 6); ctx.fill(); ctx.stroke()
+    ctx.fillStyle = COR.textoSuave
     ctx.fillText('cada entrada liga', hub[0], hub[1] + 46); ctx.fillText('aos 64 neurônios', hub[0], hub[1] + 60)
     ctx.textAlign = 'left'
     // rótulo da semana sendo lida
