@@ -1,6 +1,6 @@
 # Como rodar o site, a API de previsões e os relatórios
 
-Tudo está num só repositório (branch `integracao`): a API em `backend/` usa o modelo e os dados de
+Tudo está num só repositório (branch `main`): a API em `backend/` usa o modelo e os dados de
 `ml-train/`. Os arquivos grandes (modelos e dados de previsão) ficam no **Git LFS**, então
 instale-o antes de clonar.
 
@@ -8,7 +8,7 @@ instale-o antes de clonar.
 
 ```bash
 git lfs install                       # uma vez por máquina (https://git-lfs.com)
-git clone -b integracao https://github.com/epidemologIA/projeto.git
+git clone https://github.com/epidemologIA/projeto.git
 cd projeto
 ```
 
@@ -90,7 +90,7 @@ cd backend && uv run pytest
 
 ## Limites do modelo
 
-- Previsão de **arboviroses somadas** (dengue + chikungunya + zika), 2 semanas à frente, para os
+- Previsão de **arboviroses somadas** (dengue + chikungunya + zika), 1 a 4 semanas à frente (mais 26, de baixa confiança), para os
   2.409 municípios com histórico suficiente; estado = soma dos municípios.
 - "Vendas" = só medicamentos **controlados** (ANVISA/SNGPC). Não há Google Trends nem vendas de
   paracetamol, dipirona ou repelentes; o relatório omite essas seções.
