@@ -27,7 +27,7 @@ def test_relatorio_json_da_farmacia(ml_client, farmacia):
     assert d["buscas"] == []
     assert (d["semana"], d["ano"]) == (47, 2026)
     assert [p["semana"] for p in d["previsao"]] == [48, 49, 50, 51]
-    assert d["nivel_alerta"] == "alerta"  # prob_surto 0,62
+    assert d["nivel_alerta"] == "atencao"  # prob 0,12 entre os limiares atencao e alerta
     assert [x["nivel"] for x in d["doencas"]] == ["alerta", "atencao", "baixo"]
     assert d["vendas"][0] == {
         "categoria": "Antimicrobianos (controlados)",
@@ -78,6 +78,10 @@ def test_regras_de_nivel():
     assert nivel_alerta(0.3, 0) == "atencao"
     assert nivel_alerta(0.1, 0) == "estavel"
     assert nivel_alerta(None, -30) == "baixo"
+    limiares = {"atencao": 0.08, "alerta": 0.2, "surto": 0.4}  # vindos do modelo
+    assert nivel_alerta(0.11, 0, limiares) == "atencao"
+    assert nivel_alerta(0.25, 0, limiares) == "alerta"
+    assert nivel_alerta(0.05, 0, limiares) == "estavel"
     assert nivel_por_variacao(150) == "surto" and nivel_por_variacao(0) == "estavel"
 
 

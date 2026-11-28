@@ -51,8 +51,9 @@ Respostas de erro: `400` dados inválidos (`{"message", "errors": {campo: [...]}
 - **Municípios**: código IBGE de 6 dígitos (`mun6`), lido de `ML_DIR/ref/municipios.csv`. O
   relatório da farmácia acha o município pelo nome da cidade + UF cadastrados (sem acento/caixa).
 - **Relatório**: `app/relatorios/montagem.py` converte a previsão no contrato
-  `RelatorioFarmaciaSchema`. Nível de alerta pela probabilidade de surto (≥ 0,7 surto, ≥ 0,5
-  alerta, ≥ 0,3 atenção; abaixo disso "baixo" se ≥ 10% abaixo da média histórica, senão
+  `RelatorioFarmaciaSchema`. Nível de alerta pela probabilidade de surto comparada aos
+  limiares que o modelo envia em `limiares_alerta` (escolhidos na validação; se faltarem, usa
+  0,7 / 0,5 / 0,3 para surto / alerta / atenção); abaixo disso "baixo" se ≥ 10% abaixo da média histórica, senão
   "estável"); doenças pela variação vs. média (≥ 100%, ≥ 50%, ≥ 20%). PDF via
   tectonic/latexmk/olcli (sem motor → `503`).
 - **Limites dos dados**: não há Google Trends (`buscas` sempre vazio) nem vendas de

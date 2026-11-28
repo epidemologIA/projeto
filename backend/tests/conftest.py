@@ -53,8 +53,9 @@ def previsao_fake(nivel="mun", codigo=250400, semana=202647) -> dict:
         "semana": semana,
         "serie": serie,
         "previsao": previsao,
-        "prob_surto": 0.62,
+        "prob_surto": 0.12,
         "limiar_surto": 40.0,
+        "limiares_alerta": {"atencao": 0.08, "alerta": 0.2, "surto": 0.4},
         "confianca": 0.8,
         "doencas": [
             {"nome": "Dengue", "casos_4sem": 120, "variacao": 85.0},

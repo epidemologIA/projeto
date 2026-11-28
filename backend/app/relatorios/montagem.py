@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from datetime import date
 
-# Nível de alerta pela probabilidade de surto prevista pelo modelo (prob_surto).
-PROB_SURTO = 0.7
-PROB_ALERTA = 0.5
-PROB_ATENCAO = 0.3
+# Nível de alerta pela probabilidade de surto (prob_surto). Os limiares vêm do modelo
+# (prever()["limiares_alerta"], escolhidos na validação: o XGB dá probabilidades baixas).
+# shortcut: estes valores fixos só valem para modelos antigos sem limiares_alerta; remover
+# quando todos os modelos publicados trouxerem a chave.
+LIMIARES_PADRAO = {"surto": 0.7, "alerta": 0.5, "atencao": 0.3}
 # Nível pela variação (%) vs. média histórica, usado nas doenças (que não têm prob_surto).
 VARIACAO_SURTO = 100.0
 VARIACAO_ALERTA = 50.0
@@ -61,14 +62,12 @@ def nivel_por_variacao(variacao: float) -> str:
     return "baixo" if variacao <= VARIACAO_BAIXO else "estavel"
 
 
-def nivel_alerta(prob_surto: float | None, variacao: float) -> str:
+def nivel_alerta(prob_surto: float | None, variacao: float, limiares: dict | None = None) -> str:
     prob = prob_surto or 0.0
-    if prob >= PROB_SURTO:
-        return "surto"
-    if prob >= PROB_ALERTA:
-        return "alerta"
-    if prob >= PROB_ATENCAO:
-        return "atencao"
+    limiares = limiares or LIMIARES_PADRAO
+    for nivel in ("surto", "alerta", "atencao"):
+        if prob >= limiares[nivel]:
+            return nivel
     return "baixo" if variacao <= VARIACAO_BAIXO else "estavel"
 
 
@@ -141,7 +140,7 @@ def montar_relatorio(farmacia, previsao: dict, hoje: date | None = None) -> dict
         "ano": semana // 100,
         "emitido_em": (hoje or date.today()).isoformat(),
         "doenca_principal": "Arboviroses",
-        "nivel_alerta": nivel_alerta(prob, variacao),
+        "nivel_alerta": nivel_alerta(prob, variacao, previsao.get("limiares_alerta")),
         "confianca": previsao["confianca"],
         "resumo": _resumo(farmacia.cidade, farmacia.estado, pico, variacao, prob) if pico else "",
         "serie": [
