@@ -8,6 +8,11 @@ const NIVEIS: [number, string, string][] = [
   [LIMIARES.atencao, 'atenção', '#e0a33a'],
   [0, 'estável', '#4f9d69'],
 ]
+// faixas da barra de risco geradas dos próprios limiares
+const GRADIENTE = (() => {
+  const [s, a, t] = [LIMIARES.surto, LIMIARES.alerta, LIMIARES.atencao].map(v => `${v * 100}%`)
+  return `linear-gradient(90deg, #4f9d69 0 ${t}, #e0a33a ${t} ${a}, #e8743a ${a} ${s}, #e5484d ${s} 100%)`
+})()
 const GRUPOS: [Grupo, string][] = [
   ['casos', 'Casos e perfil dos casos (SINAN), cidade e vizinhos'],
   ['clima', 'Clima da semana (NASA POWER)'],
@@ -146,12 +151,29 @@ export default function RedeNeural() {
             <div
               aria-hidden
               className="relative h-2.5 rounded-[5px] opacity-85"
-              style={{ background: `linear-gradient(90deg, #4f9d69 0 18.9%, #e0a33a 18.9% 30.3%, #e8743a 30.3% 56.1%, #e5484d 56.1% 100%)` }}
+              style={{ background: GRADIENTE }}
             >
               <i className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded-sm bg-ink transition-[left] duration-500 motion-reduce:transition-none" style={{ left: `${pronto ? c.prob * 100 : 0}%` }} />
             </div>
-            <div className="flex justify-between font-mono text-[11px] text-faint">
-              <span>0</span><span>atenção 19%</span><span>alerta 30%</span><span>surto 56%</span><span>100%</span>
+            {/* marcas na posição real de cada limiar */}
+            <div className="relative h-4 font-mono text-[11px] text-faint">
+              {[0, LIMIARES.atencao, LIMIARES.alerta, LIMIARES.surto, 1].map((v, i, a) => (
+                <span
+                  key={v}
+                  className={`absolute ${i === 0 ? '' : i === a.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
+                  style={{ left: `${v * 100}%` }}
+                >
+                  {Math.round(v * 100)}%
+                </span>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted">
+              {[...NIVEIS].reverse().map(([, nome, cor]) => (
+                <span key={nome} className="flex items-center gap-1.5">
+                  <i className="size-2 rounded-full" style={{ background: cor }} />
+                  {nome}
+                </span>
+              ))}
             </div>
             <p className="text-muted">
               {pronto

@@ -15,7 +15,8 @@ export function GraficoSerie({ dados }: { dados: PrevisaoRegiao }) {
   const prev = dados.previsao.filter((p) => p.incidencia != null)
   const pontos = [...obs.map((p) => p.semana), ...prev.map((p) => p.semana)]
   const n = pontos.length
-  if (n < 2) return <p className="text-[13px] text-muted">Sem dados suficientes para o gráfico.</p>
+  // sem ponto observado não há onde ancorar a previsão (obs[iHoje] abaixo)
+  if (obs.length === 0 || n < 2) return <p className="text-[13px] text-muted">Sem dados suficientes para o gráfico.</p>
 
   const limiar = dados.limiar_surto ?? null
   const vmax =
@@ -36,7 +37,7 @@ export function GraficoSerie({ dados }: { dados: PrevisaoRegiao }) {
   const sup = [[iHoje, obs[iHoje].incidencia!], ...prev.map((p, k) => [iHoje + 1 + k, p.superior ?? p.incidencia!])] as [number, number][]
   const inf = [[iHoje, obs[iHoje].incidencia!], ...prev.map((p, k) => [iHoje + 1 + k, p.inferior ?? p.incidencia!])] as [number, number][]
   const faixa = `${linha(sup)}${linha([...inf].reverse()).replace('M', 'L')}Z`
-  const marcas = [0, Math.round((n - 1) / 3), Math.round((2 * (n - 1)) / 3), n - 1]
+  const marcas = [...new Set([0, Math.round((n - 1) / 3), Math.round((2 * (n - 1)) / 3), n - 1])]
 
   return (
     <figure>

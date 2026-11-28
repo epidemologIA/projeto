@@ -52,6 +52,17 @@ export default function Mapa() {
   const [params, setParams] = useSearchParams()
   const uf = params.get('uf') ?? ''
 
+  // altura real da linha do tempo (ela quebra em mais linhas em telas estreitas)
+  const refLinha = useRef<HTMLDivElement>(null)
+  const [altLinha, setAltLinha] = useState(72)
+  useEffect(() => {
+    const el = refLinha.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setAltLinha(el.offsetHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   const [info, setInfo] = useState<InfoMapa | null>(null)
   const [erroApi, setErroApi] = useState('')
   const [idx, setIdx] = useState(-1) // posição na linha do tempo (semanas observadas + previsão)
@@ -129,6 +140,7 @@ export default function Mapa() {
 
   useEffect(() => {
     setNivMun(null)
+    setCarregandoMun(false)
     if (semana === undefined || !uf) return
     const chave = `mun:${uf}:${semana}`
     const guardado = cache.current.get(chave) as NiveisSemana<number> | undefined
@@ -347,13 +359,16 @@ export default function Mapa() {
 
       {/* aviso enquanto a previsão é calculada */}
       {calculando && (
-        <div className="painel absolute left-1/2 top-[72px] z-[500] -translate-x-1/2 px-4 py-2.5 text-[13px]">
+        <div className="painel absolute left-1/2 top-[72px] z-[600] -translate-x-1/2 px-4 py-2.5 text-[13px] md:left-[calc(50%+188px)]">
           Calculando a previsão de {estadoAtual?.nome ?? uf}…
         </div>
       )}
 
       {/* ---------- painel lateral ---------- */}
-      <aside className="painel absolute bottom-24 left-4 top-[72px] z-[500] flex w-[360px] flex-col overflow-hidden">
+      <aside
+        className="painel absolute left-4 top-[72px] z-[500] flex w-[min(360px,calc(100vw-2rem))] flex-col overflow-hidden"
+        style={{ bottom: altLinha + 24 }}
+      >
         <div className="px-5 pt-4">
           <Migalhas
             uf={estadoAtual?.sigla}
@@ -400,7 +415,7 @@ export default function Mapa() {
           )}
           {aba === 'serie' && <Serie uf={estadoAtual?.sigla} municipio={municipioSel} />}
           {aba === 'ranking' && (
-            <Ranking filhos={filhos} nivelDe={nivelDe} ehEstimado={ehEstimado} onFilho={selecionarFilho} vazio={!!municipioSel} />
+            <Ranking filhos={filhos} nivelDe={nivelDe} ehEstimado={ehEstimado} onFilho={selecionarFilho} />
           )}
         </div>
         <div className="rotulo border-t border-white/10 px-5 py-2.5 text-[10px] text-faint">
@@ -409,7 +424,7 @@ export default function Mapa() {
       </aside>
 
       {/* ---------- linha do tempo ---------- */}
-      <div className="painel absolute bottom-4 left-4 right-4 z-[500] flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
+      <div ref={refLinha} className="painel absolute bottom-4 left-4 right-4 z-[500] flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
         <button
           onClick={() => {
             if (!tocando && idx >= iPrevisao) setIdx(0)
@@ -777,16 +792,14 @@ function Ranking({
   nivelDe,
   ehEstimado,
   onFilho,
-  vazio,
 }: {
   filhos: Regiao[]
   nivelDe: (codarea: string) => Nivel | undefined
   ehEstimado: (codarea: string) => boolean
   onFilho: (r: Regiao) => void
-  vazio: boolean
 }) {
   const [mostrarTodos, setMostrarTodos] = useState(false)
-  if (vazio || !filhos.length)
+  if (!filhos.length)
     return <p className="text-[13px] text-muted">Selecione um estado para ver o ranking dos municípios.</p>
   const todos = filhos
     .map((f) => ({ ...f, n: nivelDe(f.id) }))
@@ -827,7 +840,7 @@ function Ranking({
 
 function Legenda() {
   return (
-    <div className="ml-auto flex items-center gap-3 text-[11px] text-muted">
+    <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
       {NIVEIS.map((n) => (
         <span key={n.id} className="flex items-center gap-1.5 whitespace-nowrap">
           <i className="h-2.5 w-2.5 rounded-sm" style={{ background: n.cor, boxShadow: SOMBRA }} />
