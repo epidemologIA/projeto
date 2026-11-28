@@ -16,7 +16,7 @@ import pandas as pd
 import xgboost as xgb
 
 DOENCAS = {"dengue": "Dengue", "chik": "Chikungunya", "zika": "Zika"}
-KNOWN = {"dengue": "dengue", "chik": "chik", "zika": "zika", "cases_total": "known"}
+KNOWN = {"dengue": "dengue", "chik": "chik", "zika": "zika", "cases_total": "known", "nb": "nb"}
 
 
 def _f(x):
@@ -85,6 +85,7 @@ class Preditor:
         K = {c: df[[f"{p}_d{d}" for d in range(D + 1)]].to_numpy(float)
              for c, p in KNOWN.items()}
         wk, pop = df.wk.to_numpy(), float(df["pop"].iloc[i])
+        nbpop = float(df["nb_pop"].iloc[i]) if "nb_pop" in df else np.nan
         kn = {c: K[c][rows, lag] for c in KNOWN}
         tk = kn["cases_total"]
         m4 = np.array([np.mean([K["cases_total"][r - j, min(i - r + j, D)]
@@ -92,7 +93,10 @@ class Preditor:
                        for r in rows])
         dyn = {"l_dengue": np.log1p(kn["dengue"]), "l_chik": np.log1p(kn["chik"]),
                "l_zika": np.log1p(kn["zika"]), "l_cases_total": np.log1p(tk),
-               "l_incidence": np.log1p(tk / pop * 1e5), "trend": np.log1p(tk) - np.log1p(m4)}
+               "l_incidence": np.log1p(tk / pop * 1e5), "trend": np.log1p(tk) - np.log1p(m4),
+               # sem vizinho a 50 km (nb_pop NaN): incidência da vizinhança = 0
+               "l_nb_incidence": np.log1p(np.nan_to_num(kn["nb"] / nbpop * 1e5))
+               if np.isfinite(nbpop) else 0 * tk}
         cols = [dyn[f] if f in dyn else df[f].to_numpy(float)[rows] for f in self.feats]
         X = np.column_stack(cols).astype(np.float32)
         if np.isnan(X).any():
@@ -214,6 +218,7 @@ class Preditor:
             nivel=nivel, codigo=codigo, nome=nome, uf=uf, populacao=int(pop), semana=semana,
             serie=serie, previsao=previsao, prob_surto=prob, limiar_surto=_f(thr),
             confianca=_f(self.man["coverage_test"]),
+            limiares_alerta={k: _f(v) for k, v in self.man.get("alert_thresholds", {}).items()},
             doencas=doencas, clima=clima, vendas=self._vendas(muns, semana),
             historico=historico,
             modelo=dict(nome="XGBoost (casos+clima)", treino=self.man["training_range"],
@@ -259,7 +264,7 @@ if __name__ == "__main__":
     # confere com a previsão do notebook (mesmas features → mesmo número)
     ref = here / "artifacts_final" / "previsao_250750.csv"
     if ref.exists():
-        nb = pd.read_csv(ref).iloc[1].casos
+        nb = pd.read_csv(ref).set_index("horizonte").loc[2, "previsto"]
         mine = pr._prever_mun(250750, pr.man["today"])[2]
         assert abs(np.expm1(mine["y"]) - nb) < 0.15, (np.expm1(mine["y"]), nb)
         print("ok: igual ao notebook", nb)

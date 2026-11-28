@@ -1,1 +1,0 @@
-{"task": "reg", "model": "Persistence", "seed": -1, "evals": [{"eval_set": "teste2021_proprio", "mae": 0.3516215682029724, "skill": 0.0, "n": 125268}, {"eval_set": "teste2021_comum", "mae": 0.36199554800987244, "skill": 0.0, "n": 111600}, {"eval_set": "teste2026", "mae": 0.4232151210308075, "skill": 0.0, "n": 101178}]}

@@ -18,7 +18,8 @@ REF = Path(__file__).parent / "ref"
 CASE_COLS = ["dengue", "chik", "zika"]
 WEATHER_COLS = ["precip_mm", "temp_mean", "temp_max", "temp_min", "rh_mean", "station_dist_km"]
 V2_YEARS = [2017, 2018, 2019, 2020, 2021, 2026]
-FINAL_YEARS = [2017, 2018, 2019, 2020, 2021, 2025, 2026]
+FINAL_YEARS = list(range(2017, 2027))
+NB_KM = 50  # raio dos vizinhos p/ a incidência da vizinhança
 DRUG_PARTIAL = {(2021, 10), (2026, 11)}  # meses incompletos no SNGPC → tratados como ausentes
 # mínimo de meses fechados na média móvel de 12 (antes disso o desvio fica NaN; o notebook
 # trata como 0 = "sem histórico", senão o teste 2026 sumiria: não há remédio de 2022–2025)
@@ -145,10 +146,48 @@ def build_v3(cache_dir="cache"):
                  muns_file=c / "sample_municipalities.csv", out="panel_v3.parquet")
 
 
+def neighbors(km=NB_KM):
+    """Pares (mun6, viz) a até `km` km (centroides de ref/municipios.csv), sem o próprio."""
+    from sklearn.neighbors import BallTree
+
+    m = pd.read_csv(REF / "municipios.csv")
+    ll = np.radians(m[["latitude", "longitude"]].to_numpy())
+    idx = BallTree(ll, metric="haversine").query_radius(ll, r=km / 6371.0)
+    m6 = (m.codigo_ibge // 10).to_numpy()
+    pairs = [(m6[i], m6[j]) for i, js in enumerate(idx) for j in js if i != j]
+    return pd.DataFrame(pairs, columns=["mun6", "viz"])
+
+
+def add_neighbor_known(panel, cache, km=NB_KM):
+    """nb_d0..nb_d8 = soma dos casos conhecidos d semanas depois (known_d*) dos vizinhos a até
+    `km` km (todos os municípios com caso, não só os da amostra); nb_pop = soma da população."""
+    pairs = neighbors(km)
+    pairs = pairs[pairs.mun6.isin(panel.mun6.unique())]
+    kcols = [f"known_d{d}" for d in range(9)]
+    known = pd.read_parquet(cache / "cases_known.parquet", columns=["mun6", "epiweek", *kcols])
+    nb = (pairs.merge(known.rename(columns={"mun6": "viz"}), on="viz")
+          .groupby(["mun6", "epiweek"])[kcols].sum())
+    nb.columns = [c.replace("known_", "nb_") for c in kcols]
+    panel = panel.merge(nb.reset_index(), on=["mun6", "epiweek"], how="left")
+    panel[list(nb.columns)] = panel[list(nb.columns)].fillna(0)
+    pop = pd.read_parquet(cache / "population.parquet")
+    avail = sorted(pop.year.unique())
+    years = sorted(set(panel.epiweek // 100))
+    near = {y: min(avail, key=lambda a: abs(a - y)) for y in years}
+    pp = pairs.merge(pop.rename(columns={"mun6": "viz"}), on="viz")
+    nbpop = pp.groupby(["mun6", "year"])["pop"].sum().rename("nb_pop").reset_index()
+    panel["year"] = (panel.epiweek // 100).map(near)
+    return panel.merge(nbpop, on=["mun6", "year"], how="left").drop(columns="year")
+
+
 def build_final(cache_dir="cache"):
     c = Path(cache_dir)
-    return build(c, years=FINAL_YEARS, weather_file="weather_power_final_weekly.parquet",
+    path = build(c, years=FINAL_YEARS, weather_file="weather_power_final_weekly.parquet",
                  muns_file=c / "final_municipalities.csv", out="panel_final.parquet")
+    p = add_neighbor_known(pd.read_parquet(path), c)
+    p.to_parquet(path, index=False)
+    print(f"vizinhos ({NB_KM} km): nb_pop NaN {p.nb_pop.isna().mean():.1%}")
+    return path
 
 
 if __name__ == "__main__":

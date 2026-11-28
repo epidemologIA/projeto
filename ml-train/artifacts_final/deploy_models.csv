@@ -1,7 +1,0 @@
-task,model,file,mb,n_iter,n_train,secs,peak_rss_gb
-clf,RF,models/rf_clf.joblib,24.2,300,501969,109.1,5.75
-clf,GRU,models/gru_clf.pt,0.2,2,852786,5.8,6.78
-clf,XGB,models/xgb_clf.json,1.2,148,852786,16.4,6.78
-reg,RF,models/rf_reg.joblib,67.7,300,501969,90.4,6.78
-reg,GRU,models/gru_reg.pt,0.2,7,852786,16.5,6.88
-reg,XGB,models/xgb_reg.json,5.4,746,852786,49.5,6.88

@@ -1,1 +1,0 @@
-{"task": "reg", "model": "RF", "combo": "cases+drugs+weather", "seed": 2, "n_iter": 300, "n_train": 259786, "secs": 43.3, "peak_rss_gb": 5.64, "evals": [{"eval_set": "teste2021_proprio", "mae": 0.3594490088481203, "skill": 0.007034725083643001, "n": 111600}, {"eval_set": "teste2021_comum", "mae": 0.3594490088481203, "skill": 0.007034725083643001, "n": 111600}], "gain": null}
