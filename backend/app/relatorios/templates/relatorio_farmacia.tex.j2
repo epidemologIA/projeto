@@ -26,6 +26,7 @@
 \usepackage[a4paper, top=2.6cm, bottom=2.6cm, left=1.9cm, right=1.9cm,
             headheight=1.2cm, headsep=0.6cm, footskip=1.3cm]{geometry}
 \usepackage[table]{xcolor}
+\usepackage{graphicx}
 \usepackage{tikz}
 \usetikzlibrary{calc}
 \usepackage{tabularx, array}
@@ -37,16 +38,19 @@
 \usepackage[hidelinks]{hyperref}
 
 %% ---------------------------------------------------------------- cores ----
-%% Cores do site (frontend/src/tema.ts)
-\definecolor{fundo}{HTML}{0E1A17}         % capa
-\definecolor{destaque}{HTML}{E8693A}      % cor da marca (laranja)
+%% Cores da logo (as mesmas do site: frontend/src/tema.ts)
+\definecolor{fundo}{HTML}{0A1024}         % capa (azul-marinho quase preto)
+\definecolor{destaque}{HTML}{1E76E1}      % azul do "IA" da logo
+\definecolor{destaqueclaro}{HTML}{2490FC} % azul do brilho da logo (texto sobre fundo escuro)
+\definecolor{verdeagua}{HTML}{7CE8C4}     % pontos da logo
+\definecolor{marinho}{HTML}{141050}       % texto "epidem" da logo
 \colorlet{cabecalho}{destaque}            % cabeçalho das tabelas
-\definecolor{titulo}{HTML}{1D2320}        % títulos de seção
-\definecolor{tinta}{HTML}{1D2320}         % texto
-\definecolor{suave}{HTML}{6B716D}         % texto secundário
-\definecolor{zebraA}{HTML}{FCEFE8}        % linhas das tabelas
-\definecolor{zebraB}{HTML}{F8DFD0}
-\definecolor{fio}{HTML}{E2E4E2}
+\colorlet{titulo}{marinho}                % títulos de seção
+\definecolor{tinta}{HTML}{1B1D2B}         % texto
+\definecolor{suave}{HTML}{646B7D}         % texto secundário
+\definecolor{zebraA}{HTML}{EEF4FD}        % linhas das tabelas
+\definecolor{zebraB}{HTML}{DCE8FA}
+\definecolor{fio}{HTML}{DFE4EC}
 %% Níveis de perigo (verde pastel = seguro → azul mais escuro = maior risco)
 \definecolor{nivelbaixo}{HTML}{BFE3C8}    % Verde pastel
 \definecolor{nivelestavel}{HTML}{DCE9F7}  % Azul claro
@@ -104,23 +108,16 @@
       at ($(c.west)+(0.28,-0.05)$) {#2};
   \end{tikzpicture}}
 
-%% logo epidemIA
-\newcommand{\logo}[2]{% #1 cor do texto, #2 escala
-  \begin{tikzpicture}[scale=#2, baseline=-0.6ex]
-    \pgfmathsetmacro{\tamlogo}{15*#2}%
-    \pgfmathsetmacro{\espessura}{1.3*#2}%
-    \draw[destaque, line width=\espessura pt] (0,0) circle (0.30);
-    \draw[destaque!50, line width=0.85*\espessura pt] (0,0) circle (0.17);
-    \fill[destaque] (0,0) circle (0.07);
-    \node[anchor=west, text=#1, font=\bfseries\fontsize{\tamlogo}{\tamlogo}\selectfont,
-          inner sep=0pt] at (0.48,0) {epidem\textcolor{destaque}{IA}};
-  \end{tikzpicture}}
+%% logo epidemIA (imagens em app/relatorios/imagens, copiadas junto na compilação)
+%%   logo-claro.png  — texto azul-marinho, para fundo branco
+%%   logo-escuro.png — texto claro, para fundo escuro
+\newcommand{\logo}[2]{\raisebox{-0.3\height}{\includegraphics[height=#2]{#1}}}% #1 arquivo, #2 altura
 
 %% ------------------------------------------------- cabeçalho e rodapé ----
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
-\fancyhead[L]{\logo{tinta}{0.9}}
+\fancyhead[L]{\logo{logo-claro.png}{0.85cm}}
 \fancyhead[R]{\small\bfseries\color{destaque}Relatório de Demanda · \VAR{f.cidade}/\VAR{f.estado}}
 \fancyfoot[C]{%
   {\footnotesize\bfseries \thepage\ / \pageref*{LastPage}}\\[0.55em]
@@ -164,16 +161,16 @@
     at ($(current page.south west)+(1.75,0.255*\paperheight)$) {%
       \renewcommand{\arraystretch}{1.55}%
       \begin{tabular}{@{}l@{\hspace{1.4em}}l@{}}
-        \textcolor{destaque}{\bfseries FARMÁCIA}     & \VAR{f.nome} \\
-        \textcolor{destaque}{\bfseries CNPJ}         & \VAR{f.cnpj | cnpj} \\
+        \textcolor{destaqueclaro}{\bfseries FARMÁCIA}     & \VAR{f.nome} \\
+        \textcolor{destaqueclaro}{\bfseries CNPJ}         & \VAR{f.cnpj | cnpj} \\
 \BLOCK{if macro_regiao}
-        \textcolor{destaque}{\bfseries REGIÃO}       & \VAR{macro_regiao} \\
+        \textcolor{destaqueclaro}{\bfseries REGIÃO}       & \VAR{macro_regiao} \\
 \BLOCK{endif}
-        \textcolor{destaque}{\bfseries EMITIDO EM}   & \VAR{emitido_em | data} \\
-        \textcolor{destaque}{\bfseries HORIZONTE}    & SE \VAR{previsao[0].semana} a SE \VAR{previsao[-1].semana} \\
+        \textcolor{destaqueclaro}{\bfseries EMITIDO EM}   & \VAR{emitido_em | data} \\
+        \textcolor{destaqueclaro}{\bfseries HORIZONTE}    & SE \VAR{previsao[0].semana} a SE \VAR{previsao[-1].semana} \\
       \end{tabular}};
 
-  \node[anchor=south west] at ($(current page.south west)+(1.75,1.6)$) {\logo{white}{1.25}};
+  \node[anchor=south west] at ($(current page.south west)+(1.75,1.6)$) {\logo{logo-escuro.png}{1.5cm}};
   \node[anchor=south east, text=white!55, font=\scriptsize]
     at ($(current page.south east)+(-1.75,1.75)$) {Documento de uso exclusivo do estabelecimento};
 \end{tikzpicture}

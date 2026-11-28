@@ -29,6 +29,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from .schemas import RelatorioFarmaciaSchema
 
 PASTA_TEMPLATES = Path(__file__).parent / "templates"
+PASTA_IMAGENS = Path(__file__).parent / "imagens"  # logos usadas pelo template
 TEMPLATE = "relatorio_farmacia.tex.j2"
 
 CONTATO = {
@@ -224,7 +225,7 @@ def _capa(semente: str, nivel: str) -> dict:
     h = hashlib.sha256(semente.encode()).digest()
     cx, cy = 4 + h[0] / 255 * 13, -(1.5 + h[1] / 255 * 4.5)  # centro do "foco"
     forca = {"baixo": 0.35, "estavel": 0.5, "atencao": 0.7, "alerta": 0.85, "surto": 1.0}[nivel]
-    cores = ["fio", "destaque!25", "destaque!50", "destaque", "destaque!75!black"]
+    cores = ["fio", "destaque!25", "destaque!55", "destaque", "marinho"]
     pontos = []
     for j in range(16):
         for i in range(27):
@@ -292,6 +293,8 @@ def compilar_pdf(tex: str, motor: str = "auto", timeout: int = 180) -> bytes:
     with tempfile.TemporaryDirectory(prefix="relatorio-") as pasta:
         pasta = Path(pasta)
         (pasta / "main.tex").write_text(tex, encoding="utf-8")
+        for imagem in PASTA_IMAGENS.glob("*.png"):
+            shutil.copy(imagem, pasta / imagem.name)
         if motor == "tectonic":
             _rodar(["tectonic", "--keep-logs", "main.tex"], pasta, timeout)
         elif motor == "latexmk":
@@ -331,6 +334,8 @@ def _compilar_olcli(pasta: Path, timeout: int) -> None:
     projeto = os.getenv("OLCLI_PROJETO")
     if not projeto:
         raise ErroCompilacao("Defina OLCLI_PROJETO com o nome ou ID do projeto no Overleaf.")
+    for imagem in sorted(pasta.glob("*.png")):
+        _rodar(["olcli", "upload", imagem.name, projeto], pasta, timeout)
     _rodar(["olcli", "upload", "main.tex", projeto], pasta, timeout)
     _rodar(["olcli", "pdf", projeto, "-r", "main.tex", "-o", "main.pdf"], pasta, timeout)
 
