@@ -1,6 +1,8 @@
+from flask import current_app
 from flask_restx import Namespace, Resource, fields
 from sqlalchemy import select
 
+from ..envio import enviar_em_segundo_plano
 from ..models import Farmacia
 from ..schemas import FarmaciaSchema
 from ..validators import somente_digitos
@@ -46,9 +48,11 @@ class FarmaciaLista(Resource):
 
     @ns.expect(farmacia_doc)
     def post(self):
-        """Cadastra uma farmácia."""
+        """Cadastra uma farmácia e envia o relatório de exemplo para o e-mail dela."""
         farmacia = Farmacia(**ler_json(schema))
         salvar(farmacia)
+        if current_app.config.get("ENVIAR_RELATORIO_NO_CADASTRO"):
+            enviar_em_segundo_plano(current_app._get_current_object(), farmacia)
         return schema.dump(farmacia), 201
 
 

@@ -115,7 +115,8 @@ function Cadastro() {
     return (
       <div className="space-y-5">
         <Aviso tipo="ok">
-          <b>{feita.nome}</b> cadastrada. Os relatórios de {feita.cidade}/{feita.estado} serão enviados para {feita.email}.
+          <b>{feita.nome}</b> cadastrada. Enviamos um <b>relatório de exemplo</b> para {feita.email}; os
+          próximos relatórios de {feita.cidade}/{feita.estado} chegam no mesmo e-mail.
         </Aviso>
         <button className="btn-line w-full" onClick={() => setFeita(null)}>Cadastrar outra farmácia</button>
       </div>
@@ -128,6 +129,21 @@ function Consulta() {
   const [farmacia, setFarmacia] = useState<Farmacia | null>(null)
   const [editando, setEditando] = useState(false)
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
+  const [enviando, setEnviando] = useState(false)
+
+  const enviarRelatorio = async () => {
+    if (!farmacia) return
+    setEnviando(true)
+    setMsg(null)
+    try {
+      const r = await api.farmacias.enviarRelatorio(farmacia.cnpj)
+      setMsg({ tipo: 'ok', texto: `Relatório de exemplo enviado para ${r.enviado_para}.` })
+    } catch (err) {
+      setMsg({ tipo: 'erro', texto: err instanceof ApiError ? err.message : 'Erro inesperado.' })
+    } finally {
+      setEnviando(false)
+    }
+  }
 
   const buscar = async (e: FormEvent) => {
     e.preventDefault()
@@ -172,7 +188,10 @@ function Consulta() {
           <Linha rotulo="Local">{farmacia.cidade}/{farmacia.estado}</Linha>
           {farmacia.macro_regiao && <Linha rotulo="Macrorregião">{farmacia.macro_regiao}</Linha>}
           <div className="border-t border-white/10" />
-          <div className="mt-5 flex gap-2">
+          <button className="btn-accent mt-5 w-full" onClick={enviarRelatorio} disabled={enviando}>
+            {enviando ? 'Gerando e enviando o PDF…' : 'Enviar relatório de exemplo por e-mail'}
+          </button>
+          <div className="mt-2 flex gap-2">
             <button className="btn-line flex-1" onClick={() => setEditando(true)}>Alterar dados</button>
             <button className="btn-danger flex-1" onClick={remover}>Remover cadastro</button>
           </div>

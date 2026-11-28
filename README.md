@@ -28,6 +28,8 @@ docker compose up -d --build
 - Site: http://localhost:8080
 - API / Swagger: http://localhost:8000/api/docs
 - Postgres: `localhost:5433` (usuário/senha `postgres`)
+- E-mails dos relatórios (simulado): http://localhost:8025 — o Mailpit guarda as mensagens e
+  não entrega nada. Ao cadastrar uma farmácia, ela "recebe" o relatório de exemplo em PDF.
 
 A API monta `ml-train/` (só leitura) em `/ml`. Portas configuráveis com `WEB_PORT` e `DB_PORT`;
 outra pasta de modelo com `ML_DIR_HOST`.

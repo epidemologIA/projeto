@@ -2,6 +2,7 @@ from flask import Response, request
 from flask_restx import Namespace, Resource, reqparse
 from marshmallow import ValidationError
 
+from ..envio import ErroEnvio, enviar_relatorio_exemplo
 from ..models import Farmacia
 from ..previsoes import mun6_de
 from ..relatorios import ErroCompilacao, compilar_pdf, renderizar_tex
@@ -58,6 +59,25 @@ class RelatorioFarmacia(Resource):
         if formato == "pdf":
             return _pdf(dados, f"relatorio-{farmacia.cnpj}-{dados['ano']}SE{dados['semana']}.pdf")
         return dados
+
+
+@ns.route("/envios/<string:cnpj>")
+@ns.param("cnpj", "CNPJ da farmácia cadastrada (com ou sem pontuação)")
+class EnvioRelatorio(Resource):
+    def post(self, cnpj):
+        """Envia o relatório de EXEMPLO (template) para o e-mail da farmácia.
+
+        Com a configuração padrão o envio é simulado (Mailpit): a mensagem fica na caixa de
+        testes em http://localhost:8025 e não é entregue a ninguém.
+        """
+        farmacia = obter_ou_404(ns, Farmacia, somente_digitos(cnpj), "Farmácia")
+        try:
+            destino = enviar_relatorio_exemplo(farmacia)
+        except ErroCompilacao as exc:
+            ns.abort(503, f"Não foi possível gerar o PDF: {exc}")
+        except ErroEnvio as exc:
+            ns.abort(502, str(exc))
+        return {"enviado_para": destino, "tipo": "exemplo"}
 
 
 @ns.route("/pdf")

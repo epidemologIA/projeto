@@ -94,6 +94,9 @@ export const api = {
     atualizar: (cnpj: string, dados: Partial<Farmacia>) =>
       req<Farmacia>('PATCH', `/farmacias/${somenteDigitos(cnpj)}`, dados),
     remover: (cnpj: string) => req<void>('DELETE', `/farmacias/${somenteDigitos(cnpj)}`),
+    /** Envia o relatório de exemplo (template) para o e-mail cadastrado. */
+    enviarRelatorio: (cnpj: string) =>
+      req<{ enviado_para: string; tipo: string }>('POST', `/relatorios/envios/${somenteDigitos(cnpj)}`),
   },
   doencas: {
     listar: () => req<Pagina<Item>>('GET', '/doencas?per_page=100'),

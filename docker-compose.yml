@@ -23,6 +23,9 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/vigilancia
       ML_DIR: /ml
+      # e-mail SIMULADO: o Mailpit guarda as mensagens e não entrega nada (caixa em :8025)
+      MAIL_SERVER: mailpit
+      MAIL_PORT: 1025
     volumes:
       # pasta do ml-train (inference.py, modelos e dados), só leitura; ver backend/README.md
       - ${ML_DIR_HOST:-./ml-train}:/ml:ro
@@ -31,12 +34,21 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 5s
       timeout: 3s
       retries: 10
       start_period: 120s # o modelo leva ~45 s para carregar na subida
+
+  # Servidor de e-mail de TESTES: recebe os relatórios enviados às farmácias e não entrega nada.
+  # Caixa de entrada: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAIL_UI_PORT:-8025}:8025"
 
   web:
     build:
