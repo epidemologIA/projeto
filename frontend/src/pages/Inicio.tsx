@@ -16,7 +16,7 @@ export default function Inicio() {
         ))}
       </div>
       <footer className="rotulo flex justify-between pt-4 text-faint">
-        <span>Passe o mouse sobre uma arbovirose · clique para abrir o mapa</span>
+        <span className="hidden md:inline">Passe o mouse sobre uma arbovirose · clique para abrir o mapa</span><span className="md:hidden">Toque em uma arbovirose · depois em Explorar</span>
         <span className="hidden sm:inline">Fontes: SINAN (casos) · NASA POWER (clima) · IBGE</span>
       </footer>
     </main>
