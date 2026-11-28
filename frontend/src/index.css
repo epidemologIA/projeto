@@ -34,7 +34,8 @@
 
 /* Painel translúcido */
 @utility painel {
-  @apply rounded-[14px] border border-white/10 bg-[rgb(18_20_22/0.72)] backdrop-blur-md;
+  /* sem backdrop-blur: sobre o mapa ele é recalculado a cada quadro de pan/zoom */
+  @apply rounded-[14px] border border-white/10 bg-[rgb(15_18_17/0.9)];
 }
 
 /* Rótulo pequeno em caixa alta */
@@ -82,13 +83,6 @@
 .leaflet-interactive:focus {
   outline: none;
 }
-.camada-satelite {
-  filter: brightness(0.42) saturate(0.75) contrast(1.05);
-}
-.camada-rotulos {
-  filter: grayscale(1) brightness(1.4);
-}
-
 * {
   scrollbar-width: thin;
   scrollbar-color: rgb(255 255 255 / 0.18) transparent;

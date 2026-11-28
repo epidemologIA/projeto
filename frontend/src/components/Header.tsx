@@ -67,7 +67,7 @@ export function Header() {
       <div className="pointer-events-auto">
         <Logo />
       </div>
-      <nav className="pointer-events-auto flex items-center gap-1 rounded-[10px] bg-bg/40 p-1 backdrop-blur-sm">
+      <nav className="pointer-events-auto flex items-center gap-1 rounded-[10px] bg-bg/75 p-1">
         <NavLink to="/mapa" className={linkCls}>
           Mapa
         </NavLink>

@@ -36,9 +36,10 @@ interface Regiao {
   nome: string
 }
 
-// Basemap de satélite (Esri, sem chave) escurecido via CSS (.camada-satelite em index.css)
+// Basemap de satélite (Esri, sem chave), escurecido pela opacidade da camada
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services'
 const TILE_ATTR = 'Imagens &copy; Esri, Maxar, Earthstar Geographics · Malhas: IBGE'
+const RENDERER = L.canvas({ padding: 0.5, tolerance: 2 })
 
 export default function Mapa() {
   const [params, setParams] = useSearchParams()
@@ -133,10 +134,19 @@ export default function Mapa() {
     return []
   }, [uf, malhaMun, nomesMun, malhaUF, infoUF])
 
-  const varDe = useCallback(
-    (id: string) => variacao(id, doenca, ano, semana, anosComp),
-    [doenca, ano, semana, anosComp],
-  )
+  // Variação por região com cache: o mapa, o painel e o ranking consultam as mesmas
+  // regiões várias vezes por renderização — calcula cada uma só uma vez por semana.
+  const varDe = useMemo(() => {
+    const cache = new Map<string, number>()
+    return (id: string) => {
+      let v = cache.get(id)
+      if (v === undefined) {
+        v = variacao(id, doenca, ano, semana, anosComp)
+        cache.set(id, v)
+      }
+      return v
+    }
+  }, [doenca, ano, semana, anosComp])
 
   const irParaUF = (sigla: string) => {
     const p = new URLSearchParams(params)
@@ -164,12 +174,18 @@ export default function Mapa() {
         zoomControl={false}
         className="absolute inset-0 z-0"
         attributionControl
+        // Canvas em vez de SVG: um único elemento para centenas de municípios
+        preferCanvas
+        renderer={RENDERER}
       >
         <TileLayer
           url={`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`}
           attribution={TILE_ATTR}
-          className="camada-satelite"
+          // escurece via opacidade sobre o fundo preto (filtro CSS repinta a camada a cada quadro)
+          opacity={0.36}
           maxNativeZoom={17}
+          updateWhenZooming={false}
+          keepBuffer={4}
         />
         {malhaUF && (
           <CamadaRegioes
@@ -198,8 +214,8 @@ export default function Mapa() {
         <Pane name="rotulos" style={{ zIndex: 450, pointerEvents: 'none' }}>
           <TileLayer
             url={`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`}
-            className="camada-rotulos"
-            opacity={0.7}
+            opacity={0.55}
+            updateWhenZooming={false}
           />
         </Pane>
         <Enquadrar malha={uf ? malhaMun : malhaUF} />
@@ -375,6 +391,8 @@ function CamadaRegioes({
       data={malha}
       style={style as L.StyleFunction}
       interactive={interativa}
+      // simplifica os contornos na tela (menos pontos por quadro)
+      {...({ smoothFactor: 1.5 } as object)}
       onEachFeature={(f, layer) => {
         const id = (f.properties as { codarea: string }).codarea
         layer.bindTooltip(
