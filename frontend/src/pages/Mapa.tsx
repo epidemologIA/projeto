@@ -305,7 +305,9 @@ export default function Mapa() {
       >
         {malhaUF && (
           <CamadaRegioes
-            key="uf"
+            // o Leaflet só lê `interactive` ao criar a camada: recria ao entrar/sair de um estado,
+            // senão, quando o mapa abre já num estado, os estados ficam sem clique ao voltar
+            key={uf ? 'uf-fundo' : 'uf-interativa'}
             malha={malhaUF}
             interativa={!uf}
             esmaecida={!!uf}
