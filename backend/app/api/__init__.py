@@ -7,6 +7,7 @@ from .doencas import ns as doencas_ns
 from .farmacias import ns as farmacias_ns
 from .medicamentos import ns as medicamentos_ns
 from .previsoes import ns as previsoes_ns
+from .relatorios import ns as relatorios_ns
 from .usuarios import ns as usuarios_ns
 
 bp = Blueprint("api", __name__, url_prefix="/api")
@@ -27,6 +28,7 @@ for namespace in (
     doencas_ns,
     medicamentos_ns,
     previsoes_ns,
+    relatorios_ns,
 ):
     api.add_namespace(namespace)
 
