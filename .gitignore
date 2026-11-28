@@ -6,3 +6,7 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+
+# front-end (dependências e build não vão para o git)
+node_modules/
+dist/
