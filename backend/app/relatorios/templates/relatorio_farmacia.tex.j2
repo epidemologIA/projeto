@@ -28,7 +28,7 @@
 \usepackage[table]{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{calc}
-\usepackage{tabularx, array, makecell}
+\usepackage{tabularx, array}
 \usepackage{fancyhdr}
 \usepackage{titlesec}
 \usepackage{lastpage}
@@ -37,29 +37,30 @@
 \usepackage[hidelinks]{hyperref}
 
 %% ---------------------------------------------------------------- cores ----
-%% Paleta da marca (a mesma do site: frontend/src/tema.ts)
-\definecolor{azulescuro}{HTML}{1B0F47}    % Azul escuro mantido
-\definecolor{azulvibrante}{HTML}{0B2A6B}  % Azul vibrante escuro
-\definecolor{azul}{HTML}{1E6FD9}          % Azul padrão
-\definecolor{verdepastel}{HTML}{BFE3C8}   % Verde pastel
-\definecolor{azulclaro}{HTML}{DCE9F7}     % Azul claro
-%% Papéis no documento
-\colorlet{fundo}{azulescuro}              % capa
-\colorlet{destaque}{azul}                 % subtítulos, gráfico, marcadores
-\colorlet{cabecalho}{azulvibrante}        % cabeçalho das tabelas
-\colorlet{titulo}{azulescuro}             % títulos de seção
-\definecolor{tinta}{HTML}{1A1A2E}         % texto
-\definecolor{suave}{HTML}{5F6680}         % texto secundário
-\colorlet{zebraA}{azulclaro!55}           % linhas das tabelas
-\colorlet{zebraB}{azulclaro}
-\definecolor{fio}{HTML}{D5DEEA}
-\definecolor{nivelbaixo}{HTML}{3F8F5A}
-\definecolor{nivelestavel}{HTML}{7D7B4F}
-\definecolor{nivelatencao}{HTML}{C98A1F}
-\definecolor{nivelalerta}{HTML}{E2622F}
-\definecolor{nivelsurto}{HTML}{D3343A}
+%% Cores do site (frontend/src/tema.ts)
+\definecolor{fundo}{HTML}{0E1A17}         % capa
+\definecolor{destaque}{HTML}{E8693A}      % cor da marca (laranja)
+\colorlet{cabecalho}{destaque}            % cabeçalho das tabelas
+\definecolor{titulo}{HTML}{1D2320}        % títulos de seção
+\definecolor{tinta}{HTML}{1D2320}         % texto
+\definecolor{suave}{HTML}{6B716D}         % texto secundário
+\definecolor{zebraA}{HTML}{FCEFE8}        % linhas das tabelas
+\definecolor{zebraB}{HTML}{F8DFD0}
+\definecolor{fio}{HTML}{E2E4E2}
+%% Níveis de perigo (verde pastel = seguro → azul mais escuro = maior risco)
+\definecolor{nivelbaixo}{HTML}{BFE3C8}    % Verde pastel
+\definecolor{nivelestavel}{HTML}{DCE9F7}  % Azul claro
+\definecolor{nivelatencao}{HTML}{1E6FD9}  % Azul padrão
+\definecolor{nivelalerta}{HTML}{0B2A6B}   % Azul vibrante escuro
+\definecolor{nivelsurto}{HTML}{1B0F47}    % Azul escuro
+%% versões legíveis como texto sobre fundo claro
+\definecolor{textobaixo}{HTML}{2F7A4C}
+\definecolor{textoestavel}{HTML}{4F6F99}
+\colorlet{textoatencao}{nivelatencao}
+\colorlet{textoalerta}{nivelalerta}
+\colorlet{textosurto}{nivelsurto}
 \definecolor{sobe}{HTML}{C2412D}
-\definecolor{desce}{HTML}{3F8F5A}
+\definecolor{desce}{HTML}{2F7A4C}
 \color{tinta}
 
 %% -------------------------------------------------------------- títulos ----
@@ -83,14 +84,18 @@
 \newcommand{\zebra}{\rowcolors{2}{zebraA}{zebraB}}
 \newcommand{\linhacab}{\rowcolor{cabecalho}}
 
-%% selo arredondado (prioridade, nível)
-\newcommand{\selo}[2]{\tikz[baseline=(s.base)]\node[s/.style={}, fill=#1, text=white,
-  rounded corners=2pt, inner xsep=5pt, inner ysep=2pt, font=\footnotesize\bfseries](s){#2};}
+%% tabela/figura que ficam onde foram escritas (não flutuam para longe da seção)
+\newenvironment{tabela}{\par\addvspace{0.7em}\noindent\begin{minipage}{\linewidth}\centering}
+  {\end{minipage}\par\addvspace{0.9em}}
+
+%% selo arredondado (prioridade, nível): #1 fundo, #2 cor do texto, #3 rótulo
+\newcommand{\selo}[3]{\tikz[baseline=(s.base)]\node[fill=#1, text=#2, draw=black!12, line width=0.3pt,
+  rounded corners=2pt, inner xsep=5pt, inner ysep=2pt, font=\footnotesize\bfseries](s){#3};}
 
 %% cartão de indicador (resumo)
 \newcommand{\cartao}[3]{%
   \begin{tikzpicture}
-    \node[fill=zebraA, rounded corners=4pt, minimum width=3.95cm, minimum height=2.35cm,
+    \node[fill=zebraA, rounded corners=4pt, minimum width=3.82cm, minimum height=2.35cm,
           inner sep=0pt] (c) {};
     \fill[destaque] ([xshift=0pt]c.north west) ++(0,-0.08) rectangle ++(0.09,-2.19);
     \node[anchor=north west, font=\scriptsize\bfseries, text=suave, align=left]
@@ -99,21 +104,23 @@
       at ($(c.west)+(0.28,-0.05)$) {#2};
   \end{tikzpicture}}
 
-%% logo VIGIA
+%% logo epidemIA
 \newcommand{\logo}[2]{% #1 cor do texto, #2 escala
   \begin{tikzpicture}[scale=#2, baseline=-0.6ex]
-    \draw[destaque, line width=1.3pt*#2] (0,0) circle (0.30);
-    \draw[verdepastel, line width=1.1pt*#2] (0,0) circle (0.17);
+    \pgfmathsetmacro{\tamlogo}{15*#2}%
+    \pgfmathsetmacro{\espessura}{1.3*#2}%
+    \draw[destaque, line width=\espessura pt] (0,0) circle (0.30);
+    \draw[destaque!50, line width=0.85*\espessura pt] (0,0) circle (0.17);
     \fill[destaque] (0,0) circle (0.07);
-    \node[anchor=west, text=#1, font=\bfseries\fontsize{14*#2}{14*#2}\selectfont,
-          inner sep=0pt] at (0.48,0) {V\,I\,G\,I\,A};
+    \node[anchor=west, text=#1, font=\bfseries\fontsize{\tamlogo}{\tamlogo}\selectfont,
+          inner sep=0pt] at (0.48,0) {epidem\textcolor{destaque}{IA}};
   \end{tikzpicture}}
 
 %% ------------------------------------------------- cabeçalho e rodapé ----
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
-\fancyhead[L]{\logo{azulvibrante}{0.9}}
+\fancyhead[L]{\logo{tinta}{0.9}}
 \fancyhead[R]{\small\bfseries\color{destaque}Relatório de Demanda · \VAR{f.cidade}/\VAR{f.estado}}
 \fancyfoot[C]{%
   {\footnotesize\bfseries \thepage\ / \pageref*{LastPage}}\\[0.55em]
@@ -122,7 +129,7 @@
    \textcolor{destaque}{\textbullet}~E-mail: \textbf{\VAR{contato.email}}\hspace{1.6em}
    \textcolor{destaque}{\textbullet}~WhatsApp: \textbf{\VAR{contato.whatsapp}}}}
 
-\hypersetup{pdftitle={Relatório de Demanda — \VAR{f.nome}}, pdfauthor={VIGIA}}
+\hypersetup{pdftitle={Relatório de Demanda — \VAR{f.nome}}, pdfauthor={epidemIA}}
 
 %% ============================================================================
 \begin{document}
@@ -157,13 +164,13 @@
     at ($(current page.south west)+(1.75,0.255*\paperheight)$) {%
       \renewcommand{\arraystretch}{1.55}%
       \begin{tabular}{@{}l@{\hspace{1.4em}}l@{}}
-        \textcolor{verdepastel}{\bfseries FARMÁCIA}     & \VAR{f.nome} \\
-        \textcolor{verdepastel}{\bfseries CNPJ}         & \VAR{f.cnpj | cnpj} \\
+        \textcolor{destaque}{\bfseries FARMÁCIA}     & \VAR{f.nome} \\
+        \textcolor{destaque}{\bfseries CNPJ}         & \VAR{f.cnpj | cnpj} \\
 \BLOCK{if macro_regiao}
-        \textcolor{verdepastel}{\bfseries REGIÃO}       & \VAR{macro_regiao} \\
+        \textcolor{destaque}{\bfseries REGIÃO}       & \VAR{macro_regiao} \\
 \BLOCK{endif}
-        \textcolor{verdepastel}{\bfseries EMITIDO EM}   & \VAR{emitido_em | data} \\
-        \textcolor{verdepastel}{\bfseries HORIZONTE}    & SE \VAR{previsao[0].semana} a SE \VAR{previsao[-1].semana} \\
+        \textcolor{destaque}{\bfseries EMITIDO EM}   & \VAR{emitido_em | data} \\
+        \textcolor{destaque}{\bfseries HORIZONTE}    & SE \VAR{previsao[0].semana} a SE \VAR{previsao[-1].semana} \\
       \end{tabular}};
 
   \node[anchor=south west] at ($(current page.south west)+(1.75,1.6)$) {\logo{white}{1.25}};
@@ -175,7 +182,6 @@
 
 %% ------------------------------------------------------------ resumo ----
 \section*{Resumo}
-\addcontentsline{toc}{section}{Resumo}
 
 \abertura{\VAR{manchete}}
 
@@ -189,7 +195,7 @@
 \cartao{Confiança}{\VAR{kpi.confianca}\%}{tinta}
 
 \subsection*{Doenças monitoradas}
-\begin{table}[h]
+\begin{tabela}
   \centering\zebra
   \begin{tabularx}{\linewidth}{>{\bfseries}L C C}
     \linhacab \cab{Doença} & \cab{Variação vs. média histórica} & \cab{Nível} \\
@@ -197,8 +203,8 @@
     \VAR{d.nome} & \VAR{d.variacao | pct} & \VAR{d.nivel | selo_nivel} \\
 \BLOCK{endfor}
   \end{tabularx}
-  \caption{Situação das arboviroses em \VAR{f.cidade}/\VAR{f.estado} na SE \VAR{semana}}
-\end{table}
+  \captionof{table}{Situação das arboviroses em \VAR{f.cidade}/\VAR{f.estado} na SE \VAR{semana}}
+\end{tabela}
 
 \subsection*{O que fazer agora}
 \begin{itemize}[leftmargin=1.2em, itemsep=0.25em, label=\textcolor{destaque}{\textbullet}]
@@ -208,8 +214,6 @@
   \item Detalhes por produto na Seção~\ref{sec:estoque}.
 \end{itemize}
 
-\vspace{0.3em}
-{\footnotesize\color{suave}\tableofcontents}
 \newpage
 
 %% ---------------------------------------------------------- previsão ----
@@ -220,7 +224,7 @@ A curva abaixo mostra o índice de casos esperados para \VAR{f.cidade} nas últi
 A faixa sombreada é o intervalo de previsão; a linha tracejada é a média dos anos
 anteriores para a mesma semana.
 
-\begin{figure}[h]
+\begin{tabela}
 \centering
 \begin{tikzpicture}[x=1cm, y=1cm, font=\scriptsize]
   %% grade e eixo Y
@@ -257,10 +261,10 @@ anteriores para a mesma semana.
       \node[anchor=west] at (9.6,0) {Média histórica};
   \end{scope}
 \end{tikzpicture}
-\caption{Índice de casos de \VAR{doenca_principal | lower} — observado e previsto}
-\end{figure}
+\captionof{figure}{Índice de casos de \VAR{doenca_principal | lower} — observado e previsto}
+\end{tabela}
 
-\begin{table}[h]
+\begin{tabela}
   \centering\zebra
   \begin{tabularx}{\linewidth}{>{\bfseries}C C C C}
     \linhacab \cab{Semana} & \cab{Índice previsto} & \cab{Intervalo} & \cab{Variação vs. média} \\
@@ -269,8 +273,8 @@ anteriores para a mesma semana.
       & \VAR{p.variacao | pct} \\
 \BLOCK{endfor}
   \end{tabularx}
-  \caption{Previsão semanal para \VAR{f.cidade}/\VAR{f.estado}}
-\end{table}
+  \captionof{table}{Previsão semanal para \VAR{f.cidade}/\VAR{f.estado}}
+\end{tabela}
 
 %% -------------------------------------------------------- indicadores ----
 \section{Indicadores utilizados}
@@ -281,7 +285,7 @@ a tendência.
 
 \BLOCK{if buscas}
 \subsection{Buscas no Google Trends}
-\begin{table}[h]
+\begin{tabela}
   \centering\zebra
   \begin{tabularx}{\linewidth}{>{\bfseries}L C C}
     \linhacab \cab{Termo pesquisado} & \cab{Índice atual (0--100)} & \cab{Variação em 4 semanas} \\
@@ -289,13 +293,13 @@ a tendência.
     \VAR{b.termo} & \VAR{b.indice} & \VAR{b.variacao | pct} \\
 \BLOCK{endfor}
   \end{tabularx}
-  \caption{Interesse de busca em \VAR{f.estado} (Google Trends)}
-\end{table}
+  \captionof{table}{Interesse de busca em \VAR{f.estado} (Google Trends)}
+\end{tabela}
 \BLOCK{endif}
 
 \BLOCK{if vendas}
 \subsection{Vendas de medicamentos na região}
-\begin{table}[h]
+\begin{tabela}
   \centering\zebra
   \begin{tabularx}{\linewidth}{>{\bfseries}L C C}
     \linhacab \cab{Categoria} & \cab{vs. semana anterior} & \cab{vs. mesmo período de \VAR{ano - 1}} \\
@@ -303,13 +307,13 @@ a tendência.
     \VAR{v.categoria} & \VAR{v.variacao_semana | pct} & \VAR{v.variacao_ano | pct} \\
 \BLOCK{endfor}
   \end{tabularx}
-  \caption{Variação nas vendas (ANVISA/SNGPC e farmácias parceiras)}
-\end{table}
+  \captionof{table}{Variação nas vendas (ANVISA/SNGPC e farmácias parceiras)}
+\end{tabela}
 \BLOCK{endif}
 
 \BLOCK{if clima}
 \subsection{Condições meteorológicas}
-\begin{table}[h]
+\begin{tabela}
   \centering\zebra
   \begin{tabularx}{\linewidth}{>{\bfseries}L C C C}
     \linhacab \cab{Indicador} & \cab{Últimas 4 semanas} & \cab{Normal do período} & \cab{Desvio} \\
@@ -320,13 +324,13 @@ a tendência.
     Umidade relativa & \VAR{clima.umidade | num(0)}\% & \VAR{clima.umidade_normal | num(0)}\%
       & \VAR{(clima.umidade - clima.umidade_normal) | delta(' p.p.', 0)} \\
   \end{tabularx}
-  \caption{Clima em \VAR{f.cidade} (INMET). Calor e chuva acima do normal favorecem o \emph{Aedes aegypti}}
-\end{table}
+  \captionof{table}{Clima em \VAR{f.cidade} (INMET). Calor e chuva acima do normal favorecem o \emph{Aedes aegypti}}
+\end{tabela}
 \BLOCK{endif}
 
 \BLOCK{if historico}
 \subsection{Comparação com anos anteriores}
-\begin{table}[h]
+\begin{tabela}
   \centering\zebra
   \begin{tabularx}{\linewidth}{>{\bfseries}C C C}
     \linhacab \cab{Ano} & \cab{Casos notificados (SE \VAR{semana - 3}--\VAR{semana})} & \cab{Variação vs. média} \\
@@ -334,8 +338,8 @@ a tendência.
     \VAR{h.ano} & \VAR{h.casos | inteiro} & \VAR{h.variacao | pct} \\
 \BLOCK{endfor}
   \end{tabularx}
-  \caption{Notificações de \VAR{doenca_principal | lower} no mesmo período (SINAN)}
-\end{table}
+  \captionof{table}{Notificações de \VAR{doenca_principal | lower} no mesmo período (SINAN)}
+\end{tabela}
 \BLOCK{endif}
 
 %% ------------------------------------------------------------ estoque ----
@@ -344,16 +348,16 @@ a tendência.
 Sugestões calculadas a partir da demanda prevista para as próximas
 \VAR{previsao | length} semanas. Ajuste conforme o giro e o prazo de entrega de cada fornecedor.
 
-\begin{table}[h]
+\begin{tabela}
   \centering\zebra
-  \begin{tabularx}{\linewidth}{>{\bfseries}p{4.4cm} >{\centering\arraybackslash}p{2.3cm} L >{\centering\arraybackslash}p{2.0cm}}
+  \begin{tabularx}{\linewidth}{>{\bfseries\raggedright\arraybackslash}p{4.4cm} >{\centering\arraybackslash}p{2.3cm} L >{\centering\arraybackslash}p{2.0cm}}
     \linhacab \cab{Produto} & \cab{Demanda prevista} & \cab{Sugestão} & \cab{Prioridade} \\
 \BLOCK{for r in recomendacoes}
     \VAR{r.produto} & \VAR{r.variacao_demanda | pct} & \VAR{r.sugestao} & \VAR{r.prioridade | selo_prioridade} \\
 \BLOCK{endfor}
   \end{tabularx}
-  \caption{Recomendações por produto}
-\end{table}
+  \captionof{table}{Recomendações por produto}
+\end{tabela}
 
 %% ------------------------------------------------------- metodologia ----
 \section{Metodologia e limitações}
@@ -370,8 +374,8 @@ Sugestões calculadas a partir da demanda prevista para as próximas
 \end{itemize}
 
 \vfill
-{\footnotesize\color{suave}
-Relatório gerado automaticamente pela plataforma VIGIA em \VAR{emitido_em | data} para
+{\footnotesize\color{suave}\sloppy
+Relatório gerado automaticamente pela plataforma epidemIA em \VAR{emitido_em | data} para
 \VAR{f.nome} (CNPJ \VAR{f.cnpj | cnpj}). As informações não substituem os boletins
 epidemiológicos oficiais.\par}
 

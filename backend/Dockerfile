@@ -15,6 +15,14 @@ WORKDIR /app
 # ---------- produção ----------
 FROM base AS prod
 
+# TeX Live (pdflatex + latexmk) para compilar os relatórios em PDF das farmácias.
+# São só os pacotes que o template usa: tikz, titlesec, enumitem, lastpage, helvet, babel-pt…
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+        texlive-fonts-recommended texlive-lang-portuguese texlive-pictures \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project

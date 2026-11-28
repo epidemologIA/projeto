@@ -32,22 +32,23 @@ PASTA_TEMPLATES = Path(__file__).parent / "templates"
 TEMPLATE = "relatorio_farmacia.tex.j2"
 
 CONTATO = {
-    "site": os.getenv("VIGIA_SITE", "vigia.app.br"),
-    "email": os.getenv("VIGIA_EMAIL", "contato@vigia.app.br"),
-    "whatsapp": os.getenv("VIGIA_WHATSAPP", "(83) 0000-0000"),
+    "site": os.getenv("EPIDEMIA_SITE", "epidemia.app.br"),
+    "email": os.getenv("EPIDEMIA_EMAIL", "contato@epidemia.app.br"),
+    "whatsapp": os.getenv("EPIDEMIA_WHATSAPP", "(83) 0000-0000"),
 }
 
+# nível: (rótulo, cor de fundo, cor do texto no selo, cor como texto sobre fundo claro)
 NIVEIS = {
-    "baixo": ("Baixo", "nivelbaixo"),
-    "estavel": ("Estável", "nivelestavel"),
-    "atencao": ("Atenção", "nivelatencao"),
-    "alerta": ("Alerta", "nivelalerta"),
-    "surto": ("Surto", "nivelsurto"),
+    "baixo": ("Baixo", "nivelbaixo", "nivelalerta", "textobaixo"),
+    "estavel": ("Estável", "nivelestavel", "nivelalerta", "textoestavel"),
+    "atencao": ("Atenção", "nivelatencao", "white", "textoatencao"),
+    "alerta": ("Alerta", "nivelalerta", "white", "textoalerta"),
+    "surto": ("Surto", "nivelsurto", "white", "textosurto"),
 }
 PRIORIDADES = {
-    "alta": ("Alta", "nivelsurto"),
-    "media": ("Média", "nivelatencao"),
-    "baixa": ("Baixa", "nivelbaixo"),
+    "alta": ("Alta", "nivelsurto", "white"),
+    "media": ("Média", "nivelatencao", "white"),
+    "baixa": ("Baixa", "nivelbaixo", "nivelalerta"),
 }
 
 
@@ -123,17 +124,17 @@ def _cnpj(c: str) -> Latex:
     d = re.sub(r"\D", "", c)
     if len(d) != 14:
         return escapar(c)
-    return Latex(f"{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}")
+    return Latex(rf"\mbox{{{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}}}")  # não quebra a linha
 
 
 def _selo_nivel(n: str) -> Latex:
-    rotulo, cor = NIVEIS[n]
-    return Latex(rf"\selo{{{cor}}}{{{rotulo}}}")
+    rotulo, fundo, texto, _ = NIVEIS[n]
+    return Latex(rf"\selo{{{fundo}}}{{{texto}}}{{{rotulo}}}")
 
 
 def _selo_prioridade(p: str) -> Latex:
-    rotulo, cor = PRIORIDADES[p]
-    return Latex(rf"\selo{{{cor}}}{{{rotulo}}}")
+    rotulo, fundo, texto = PRIORIDADES[p]
+    return Latex(rf"\selo{{{fundo}}}{{{texto}}}{{{rotulo}}}")
 
 
 def _ambiente() -> Environment:
@@ -167,7 +168,7 @@ def _ambiente() -> Environment:
 # ------------------------------------------------------------------ cálculos
 
 
-def _grafico(serie: list[dict], previsao: list[dict], largura=16.4, altura=6.0) -> dict:
+def _grafico(serie: list[dict], previsao: list[dict], largura=15.9, altura=6.0) -> dict:
     """Coordenadas TikZ (em cm) do gráfico observado + previsto."""
     pontos = serie + previsao
     n = len(pontos)
@@ -223,7 +224,7 @@ def _capa(semente: str, nivel: str) -> dict:
     h = hashlib.sha256(semente.encode()).digest()
     cx, cy = 4 + h[0] / 255 * 13, -(1.5 + h[1] / 255 * 4.5)  # centro do "foco"
     forca = {"baixo": 0.35, "estavel": 0.5, "atencao": 0.7, "alerta": 0.85, "surto": 1.0}[nivel]
-    cores = ["azulclaro", "verdepastel", "azul!55", "azul", "azulvibrante"]
+    cores = ["fio", "destaque!25", "destaque!50", "destaque", "destaque!75!black"]
     pontos = []
     for j in range(16):
         for i in range(27):
@@ -249,7 +250,7 @@ def montar_contexto(dados: dict) -> dict:
     for p in previsao:
         p["variacao"] = (p["valor"] - p["media"]) / p["media"] * 100 if p["media"] else 0.0
     pico = max(previsao, key=lambda p: p["valor"])
-    rotulo, cor = NIVEIS[d["nivel_alerta"]]
+    rotulo, _, _, cor = NIVEIS[d["nivel_alerta"]]
 
     return {
         **d,
@@ -337,7 +338,14 @@ def _compilar_olcli(pasta: Path, timeout: int) -> None:
 def _rodar(cmd: list[str], pasta: Path, timeout: int) -> None:
     try:
         r = subprocess.run(
-            cmd, check=False, cwd=pasta, capture_output=True, text=True, timeout=timeout
+            cmd,
+            check=False,
+            cwd=pasta,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
         )
     except FileNotFoundError as exc:
         raise ErroCompilacao(f"Comando não encontrado: {cmd[0]}") from exc
