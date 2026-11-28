@@ -43,6 +43,17 @@ class Preditor:
         self.clf = xgb.XGBClassifier()
         self.clf.load_model(ml_dir / "models" / m["files"]["clf"])
         self.thr = {int(k): v for k, v in m["thresholds"].items()}
+        # horizonte longo (opcional): XGB por h sobre blocos de 4 semanas (long_features.py)
+        self.long = {}
+        for h, spec in m.get("long_horizon_models", {}).get("models", {}).items():
+            r = xgb.XGBRegressor()
+            r.load_model(ml_dir / "models" / spec["reg"])
+            c = None
+            if spec.get("clf"):
+                c = xgb.XGBClassifier()
+                c.load_model(ml_dir / "models" / spec["clf"])
+            self.long[int(h)] = (r, c, spec["q10"], spec["q90"])
+        self._long_cache = {}
 
         p = pd.read_parquet(ml_dir / m["panel"]).sort_values(["mun6", "epiweek"])
         p = p.reset_index(drop=True)
@@ -114,6 +125,55 @@ class Preditor:
         for h, (r, q10, q90) in self.reg.items():
             y = float(r.predict(x)[0]) + persist
             out[h] = dict(y=y, lo=y + q10, hi=y + q90)
+        return out
+
+    def _long_mun(self, mun6, semana):
+        """Previsão do bloco de 4 semanas centrado em t+h (log1p incidência semanal média)."""
+        import long_features as lf
+
+        if mun6 not in self._long_cache:
+            df = lf.add_outbreak(self.by_mun[mun6].copy(), self.thr,
+                                 self.man["outbreak_min"], self.man["outbreak_min_cases"])
+            self._long_cache[mun6] = (df.epiweek.to_numpy(), lf.features(df).to_numpy(np.float32))
+        ew, F = self._long_cache[mun6]
+        idx = np.where(ew == semana)[0]
+        if not len(idx) or np.isnan(F[idx[0]]).any():
+            raise ValueError("sem 52 semanas de histórico p/ o horizonte longo")
+        x = F[idx[:1]]
+        pop = float(self.by_mun[mun6]["pop"].iloc[idx[0]])
+        out = {}
+        for h, (r, c, q10, q90) in self.long.items():
+            y = float(r.predict(x)[0])
+            out[h] = dict(y=y, lo=y + q10, hi=y + q90, pop=pop,
+                          p=float(c.predict_proba(x)[0, 1]) if c is not None else None)
+        return out
+
+    def _previsao_longa(self, muns, semana, a):
+        res = []
+        for m in muns:
+            try:
+                res.append(self._long_mun(m, semana))
+            except ValueError:
+                pass
+        if not res:
+            return None
+        # incidência do bloco centrado em cada semana (média das 4 semanas)
+        ser = a.set_index("epiweek").incidence
+        blk = ser.rolling(4, min_periods=4).mean().shift(-1)
+        out = []
+        for h in sorted(self.long):
+            pops = np.array([r[h]["pop"] for r in res])
+            tot = pops.sum()
+            inc = {k: float(sum(np.expm1(r[h][k]) * r[h]["pop"] for r in res) / tot)
+                   for k in ("y", "lo", "hi")}
+            alvo = self._add(semana, h)
+            same = blk[(blk.index % 100 == alvo % 100) & (blk.index // 100 < alvo // 100)]
+            ps = [r[h]["p"] for r in res]
+            out.append(dict(horizonte=h, semana_alvo=alvo, incidencia=_f(inc["y"]),
+                            inferior=_f(inc["lo"]), superior=_f(inc["hi"]),
+                            media_historica=_f(same.mean()) if len(same) else None,
+                            prob_surto=_f(np.average(ps, weights=pops)) if None not in ps
+                            else None))
         return out
 
     # ── agregados descritivos ──
@@ -214,7 +274,10 @@ class Preditor:
             historico.append(dict(ano=int(ano), casos=int(c), variacao=var(c, media_hist)))
 
         mm = self.man["metrics"]
-        return dict(
+        extra = {}
+        if self.long:  # chave opcional: só existe se há modelo de horizonte longo publicado
+            extra["previsao_longa"] = self._previsao_longa(muns, semana, a.reset_index())
+        return dict(**extra,
             nivel=nivel, codigo=codigo, nome=nome, uf=uf, populacao=int(pop), semana=semana,
             serie=serie, previsao=previsao, prob_surto=prob, limiar_surto=_f(thr),
             confianca=_f(self.man["coverage_test"]),
