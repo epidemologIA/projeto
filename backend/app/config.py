@@ -13,6 +13,8 @@ class Config:
     JSON_SORT_KEYS = False
     RESTX_MASK_SWAGGER = False
     RESTX_ERROR_404_HELP = False
+    # Pasta do ml-train (inference.py, modelos e ref/municipios.csv).
+    ML_DIR = os.getenv("ML_DIR", "/home/forge/prog/projects/hackathon/projeto-ml-train/ml-train")
 
 
 class TestConfig(Config):
