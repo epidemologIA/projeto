@@ -1,0 +1,1 @@
+{"task": "clf", "combo": "cases+drugs+weather", "model": "GRU", "seed": 2, "n_train": 33478, "pr_auc": 0.6097386781195444, "roc_auc": 0.9145580087170049, "f1": 0.5499600319744204, "base_rate": 0.08264369757360807, "n_test": 17763, "secs": 1.8}

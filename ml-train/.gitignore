@@ -1,0 +1,14 @@
+.venv/
+cache/*
+!cache/panel_final.parquet
+!cache/drugs_monthly.parquet
+__pycache__/
+.ipynb_checkpoints/
+artifacts_synth/
+artifacts/
+artifacts_delta/
+artifacts_v2/
+artifacts_v2_delta/
+artifacts_final/preds/
+artifacts_latent/
+04_latent_space.ipynb

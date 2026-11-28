@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -13,8 +14,8 @@ class Config:
     JSON_SORT_KEYS = False
     RESTX_MASK_SWAGGER = False
     RESTX_ERROR_404_HELP = False
-    # Pasta do ml-train (inference.py, modelos e ref/municipios.csv).
-    ML_DIR = os.getenv("ML_DIR", "/home/forge/prog/projects/hackathon/projeto-ml-train/ml-train")
+    # Pasta do ml-train (inference.py, modelos e ref/municipios.csv); padrão: ml-train/ do repo.
+    ML_DIR = os.getenv("ML_DIR", str(Path(__file__).resolve().parents[2] / "ml-train"))
 
 
 class TestConfig(Config):

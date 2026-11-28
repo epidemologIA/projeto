@@ -25,7 +25,7 @@ services:
       ML_DIR: /ml
     volumes:
       # pasta do ml-train (inference.py, modelos e dados), só leitura; ver backend/README.md
-      - ${ML_DIR_HOST:-../projeto-ml-train/ml-train}:/ml:ro
+      - ${ML_DIR_HOST:-./ml-train}:/ml:ro
     ports:
       - "8000:8000"
     depends_on:

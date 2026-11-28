@@ -1,0 +1,1 @@
+{"task": "clf", "combo": "cases+drugs", "model": "LSTM", "seed": 0, "n_train": 33478, "pr_auc": 0.5657525803863599, "roc_auc": 0.9012462449406506, "f1": 0.5016722408026756, "base_rate": 0.08264369757360807, "n_test": 17763, "secs": 1.9}

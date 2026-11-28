@@ -1,0 +1,1 @@
+{"task": "clf", "combo": "cases+drugs+weather", "model": "LSTM", "seed": 0, "n_train": 33478, "pr_auc": 0.5884179232970055, "roc_auc": 0.910088369829765, "f1": 0.5044091710758377, "base_rate": 0.08264369757360807, "n_test": 17763, "secs": 1.9}
