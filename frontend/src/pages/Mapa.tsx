@@ -30,6 +30,7 @@ import {
   ultimaSemana,
   variacao,
 } from '../lib/risco'
+import { ufDoVisitante } from '../lib/localizacao'
 import { alfa, COR } from '../tema'
 
 type Aba = 'geral' | 'serie' | 'ranking'
@@ -83,6 +84,29 @@ export default function Mapa() {
   const [mascara, setMascara] = useState<L.LatLngTuple[][] | null>(null)
 
   const ultima = ultimaSemana(ano)
+
+  // ---- abre no estado do visitante (pelo IP) ----
+  // Só na primeira abertura do mapa na sessão e só se a URL não pedir outro estado.
+  // Se não der para descobrir, ou for fora do Brasil, fica no mapa do Brasil inteiro.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('uf')) return
+    let ativo = true
+    ufDoVisitante().then((sigla) => {
+      if (!ativo || !sigla) return
+      setParams(
+        (atual) => {
+          if (atual.get('uf')) return atual // a pessoa já escolheu um estado enquanto carregava
+          const p = new URLSearchParams(atual)
+          p.set('uf', sigla)
+          return p
+        },
+        { replace: true },
+      )
+    })
+    return () => {
+      ativo = false
+    }
+  }, [setParams])
 
   // ---- carregamento de malhas ----
   useEffect(() => {
