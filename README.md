@@ -1,4 +1,4 @@
-# VIGIA · Vigilância antecipada de arboviroses
+# epidemIA · Vigilância antecipada de arboviroses
 
 Sinais antecipados de surtos de dengue, chikungunya e zika a partir de vendas de medicamentos,
 buscas no Google Trends e dados climáticos.

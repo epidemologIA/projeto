@@ -82,16 +82,19 @@ export function variacao(
 
 export interface Nivel {
   rotulo: string
-  cor: string
+  cor: string // preenchimento no mapa e na legenda
+  texto: string // cor legível para texto sobre o fundo escuro
+  contraste: string // cor do texto sobre `cor` (selos)
   ordem: number
 }
 
 export const NIVEIS: Nivel[] = [
-  { rotulo: 'Abaixo do esperado', cor: '#24417a', ordem: 0 },
-  { rotulo: 'Estável', cor: '#3d7a93', ordem: 1 },
-  { rotulo: 'Atenção', cor: '#e0a526', ordem: 2 },
-  { rotulo: 'Alerta', cor: '#ec6a33', ordem: 3 },
-  { rotulo: 'Surto provável', cor: '#e5484d', ordem: 4 },
+  // Verde pastel = seguro → azul mais escuro = maior risco
+  { rotulo: 'Abaixo do esperado', cor: '#BFE3C8', texto: '#BFE3C8', contraste: '#0B2A6B', ordem: 0 },
+  { rotulo: 'Estável', cor: '#DCE9F7', texto: '#DCE9F7', contraste: '#0B2A6B', ordem: 1 },
+  { rotulo: 'Atenção', cor: '#1E6FD9', texto: '#6EA8F5', contraste: '#FFFFFF', ordem: 2 },
+  { rotulo: 'Alerta', cor: '#0B2A6B', texto: '#8FB0F0', contraste: '#FFFFFF', ordem: 3 },
+  { rotulo: 'Surto provável', cor: '#1B0F47', texto: '#B3A3F5', contraste: '#FFFFFF', ordem: 4 },
 ]
 
 export function nivel(variacaoPct: number): Nivel {

@@ -57,7 +57,7 @@ const MUNDO: L.LatLngTuple[] = [
 ]
 
 type Base = 'satelite' | 'simples'
-const CHAVE_BASE = 'vigia:mapa-base'
+const CHAVE_BASE = 'epidemia:mapa-base'
 
 export default function Mapa() {
   const [params, setParams] = useSearchParams()
@@ -295,7 +295,7 @@ export default function Mapa() {
           <Pane name="mascara" style={{ zIndex: 460, pointerEvents: 'none' }}>
             <Polygon
               positions={[MUNDO, ...mascara]}
-              pathOptions={{ fillColor: COR.fundo, fillOpacity: 1, stroke: true, color: alfa(COR.azulClaro, 0.4), weight: 1 }}
+              pathOptions={{ fillColor: COR.fundo, fillOpacity: 1, stroke: true, color: alfa(COR.texto, 0.35), weight: 1 }}
               interactive={false}
               renderer={RENDERER_MASCARA}
             />
@@ -398,7 +398,7 @@ export default function Mapa() {
             if (!tocando && semana >= ultima) setSemana(1)
             setTocando((t) => !t)
           }}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-bg hover:bg-accent-hover"
           aria-label={tocando ? 'Pausar' : 'Reproduzir evolução'}
         >
           {tocando ? (
@@ -524,8 +524,8 @@ function CamadaRegioes({
       const sel = id === selecionado
       return {
         fillColor: cor,
-        fillOpacity: esmaecida ? 0.18 : 0.62,
-        color: sel ? COR.verdePastel : alfa(COR.azulClaro, 0.3),
+        fillOpacity: esmaecida ? 0.18 : 0.85,
+        color: sel ? COR.destaque : alfa(COR.texto, 0.3),
         weight: sel ? 2.5 : esmaecida ? 0.4 : 0.7,
       }
     },
@@ -547,7 +547,7 @@ function CamadaRegioes({
         layer.bindTooltip(
           () => {
             const v = ref.current.varDe(id)
-            return `<b>${ref.current.nome(id)}</b><br/><span style="color:${nivel(v).cor === NIVEIS[0].cor ? COR.textoSuave : nivel(v).cor}">${nivel(v).rotulo}</span> · ${formatarPct(v)}`
+            return `<b>${ref.current.nome(id)}</b><br/><span style="color:${nivel(v).texto}">${nivel(v).rotulo}</span> · ${formatarPct(v)}`
           },
           { sticky: true, className: 'tooltip-regiao', direction: 'top', offset: [0, -8] },
         )
@@ -638,9 +638,9 @@ function VisaoGeral({
         </p>
         <span
           className="mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-          style={{ background: `${n.cor}33`, color: n.ordem === 0 ? COR.textoSuave : n.cor }}
+          style={{ background: n.cor, color: n.contraste, boxShadow: '0 0 0 1px rgba(255,255,255,.28)' }}
         >
-          <i className="h-1.5 w-1.5 rounded-full" style={{ background: n.ordem === 0 ? COR.textoSuave : n.cor }} />
+          <i className="h-1.5 w-1.5 rounded-full" style={{ background: n.contraste }} />
           {n.rotulo}
         </span>
       </div>
@@ -667,7 +667,7 @@ function VisaoGeral({
               className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-white/5"
             >
               <span className="flex items-center gap-2">
-                <i className="h-2 w-2 rounded-full" style={{ background: nivel(f.v).cor }} />
+                <i className="h-2 w-2 rounded-full" style={{ background: nivel(f.v).cor, boxShadow: '0 0 0 1px rgba(255,255,255,.28)' }} />
                 {f.nome}
               </span>
               <span className="tabular-nums text-muted">{formatarPct(f.v)}</span>
@@ -707,7 +707,7 @@ function Ranking({
               <span className="tabular-nums text-muted">{formatarPct(f.v)}</span>
             </div>
             <div className="mt-1 h-1 rounded-full bg-white/5">
-              <div className="h-1 rounded-full" style={{ width: `${(Math.max(f.v, 0) / max) * 100}%`, background: nivel(f.v).cor }} />
+              <div className="h-1 rounded-full" style={{ width: `${(Math.max(f.v, 0) / max) * 100}%`, background: nivel(f.v).cor, boxShadow: '0 0 0 1px rgba(255,255,255,.28)' }} />
             </div>
           </button>
         </li>
@@ -727,7 +727,7 @@ function Legenda() {
     <div className="ml-auto flex items-center gap-3 text-[11px] text-muted">
       {NIVEIS.map((n) => (
         <span key={n.rotulo} className="flex items-center gap-1.5 whitespace-nowrap">
-          <i className="h-2.5 w-2.5 rounded-sm" style={{ background: n.cor }} />
+          <i className="h-2.5 w-2.5 rounded-sm" style={{ background: n.cor, boxShadow: '0 0 0 1px rgba(255,255,255,.28)' }} />
           {n.rotulo}
         </span>
       ))}

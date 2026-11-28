@@ -36,7 +36,7 @@ function Cartao({ doenca, aberto, onAbrir }: { doenca: Doenca; aberto: boolean; 
         aberto ? 'flex-[2.6] border-accent' : 'flex-1 border-white/5'
       }`}
       style={{
-        background: `radial-gradient(ellipse at 30% 20%, ${info.matiz} 0%, #1d1452 55%, #1b0f47 100%)`,
+        background: `radial-gradient(ellipse at 30% 20%, ${info.matiz} 0%, #0d1210 55%, #090c0a 100%)`,
       }}
     >
       {/* textura de "mapa" */}
@@ -45,7 +45,7 @@ function Cartao({ doenca, aberto, onAbrir }: { doenca: Doenca; aberto: boolean; 
         className="absolute inset-0 opacity-[0.12]"
         style={{
           backgroundImage:
-            'radial-gradient(circle at 1px 1px, rgba(220,233,247,.55) 1px, transparent 0)',
+            'radial-gradient(circle at 1px 1px, rgba(239,237,230,.5) 1px, transparent 0)',
           backgroundSize: '18px 18px',
         }}
       />

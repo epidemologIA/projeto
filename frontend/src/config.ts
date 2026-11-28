@@ -1,6 +1,6 @@
 /** Nome e textos da marca — troque aqui para renomear o projeto. */
 export const MARCA = {
-  nome: 'VIGIA',
+  nome: 'epidemIA',
   slogan: 'Vigilância antecipada de arboviroses',
 }
 
@@ -15,21 +15,21 @@ export const DOENCAS: Record<
     vetor: 'Aedes aegypti',
     sintomas: 'Febre alta, dor no corpo e atrás dos olhos',
     medicamentos: 'Paracetamol, dipirona, soro de reidratação',
-    matiz: '#1e6fd9',
+    matiz: '#7a2f1d',
   },
   chikungunya: {
     nome: 'Chikungunya',
     vetor: 'Aedes aegypti e albopictus',
     sintomas: 'Febre e dor intensa nas articulações',
     medicamentos: 'Paracetamol, dipirona, compressas',
-    matiz: '#0b2a6b',
+    matiz: '#4b3a17',
   },
   zika: {
     nome: 'Zika',
     vetor: 'Aedes aegypti',
     sintomas: 'Manchas vermelhas, coceira e conjuntivite',
     medicamentos: 'Paracetamol, antialérgicos, colírios',
-    matiz: '#3f7f5a',
+    matiz: '#1e3b33',
   },
 }
 

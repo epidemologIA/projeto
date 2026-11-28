@@ -1,20 +1,16 @@
 /**
- * Paleta da marca para uso em JS (Leaflet/canvas e SVG não leem variáveis CSS).
+ * Cores do site para uso em JS (Leaflet/canvas e SVG não leem variáveis CSS).
  * Os mesmos valores estão como tokens do Tailwind em src/index.css — mantenha os dois iguais.
+ * As cores dos níveis de risco ficam em src/lib/risco.ts (NIVEIS).
  */
 export const COR = {
-  azulEscuro: '#1B0F47', // Azul escuro mantido — fundo
-  azulVibrante: '#0B2A6B', // Azul vibrante escuro — painéis
-  azul: '#1E6FD9', // Azul padrão — destaque, botões, linhas
-  verdePastel: '#BFE3C8', // Verde pastel — detalhes, seleção
-  azulClaro: '#DCE9F7', // Azul claro — textos secundários, fundos claros
+  destaque: '#F07A45',
+  destaqueHover: '#F39A6E',
+  fundo: '#090C0A',
+  texto: '#EFEDE6',
+  textoSuave: '#9A9D96',
+  textoFraco: '#5D625C',
   branco: '#FFFFFF',
-
-  // papéis no tema escuro
-  fundo: '#1B0F47',
-  texto: '#FFFFFF',
-  textoSuave: '#A9B9D6',
-  textoFraco: '#6F7AA3',
 } as const
 
 /** Cor com transparência a partir de um hex (#RRGGBB). */

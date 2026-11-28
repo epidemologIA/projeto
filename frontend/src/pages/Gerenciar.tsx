@@ -87,7 +87,7 @@ export default function Gerenciar() {
                     const assoc = selecionada.medicamentos.some((x) => x.id === m.id)
                     return (
                       <label key={m.id} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-white/5">
-                        <input type="checkbox" className="h-4 w-4 accent-[#1e6fd9]" checked={assoc} onChange={() => alternar(m, assoc)} />
+                        <input type="checkbox" className="h-4 w-4 accent-[#f07a45]" checked={assoc} onChange={() => alternar(m, assoc)} />
                         <span className="text-[14px]">{m.nome}</span>
                       </label>
                     )
