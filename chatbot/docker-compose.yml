@@ -1,0 +1,165 @@
+# Chatbot de WhatsApp (n8n + Evolution API + banco do bot) por cima do docker-compose.yml da raiz.
+# Não rode este arquivo sozinho: os caminhos são relativos à raiz do repositório e o n8n fala com o serviço `api`
+# e com o `mailpit` de lá. O .env.example já define COMPOSE_FILE para juntar os dois: basta `docker compose up -d --build`.
+# Os nomes de variável abaixo estão documentados no .env.example.
+
+x-n8n: &n8n
+  build:
+    context: ./chatbot
+    args:
+      N8N_VERSION: ${N8N_VERSION:-2.49.6}
+  image: epidemia-n8n:${N8N_VERSION:-2.49.6}
+
+services:
+  # one-shot: cria as credenciais e importa os workflows antes do n8n subir (ver chatbot/init.sh)
+  n8n-init:
+    <<: *n8n
+    entrypoint: ["sh", "/init.sh"]
+    restart: "no"
+    environment:
+      - EPIDEMOLOGIA_DB_PASSWORD=${EPIDEMOLOGIA_DB_PASSWORD:?defina EPIDEMOLOGIA_DB_PASSWORD no .env}
+      - EVOLUTION_API_KEY=${EVOLUTION_API_KEY:?defina EVOLUTION_API_KEY no .env}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:?defina GEMINI_API_KEY no .env}
+      - TYPESAFE_API_KEY=${TYPESAFE_API_KEY:?defina TYPESAFE_API_KEY no .env}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - SMTP_HOST=${SMTP_HOST:-mailpit}
+      - SMTP_PORT=${SMTP_PORT:-1025}
+      - SMTP_SECURE=${SMTP_SECURE:-false}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./chatbot/init.sh:/init.sh:ro
+      - ./chatbot/workflows:/workflows:ro
+
+  n8n:
+    <<: *n8n
+    restart: unless-stopped
+    # só no próprio PC: o primeiro acesso cria o dono da instância, não deixe aberto na rede
+    ports:
+      - "127.0.0.1:${N8N_HOST_PORT:-5678}:5678"
+    environment:
+      - N8N_PORT=5678
+      - WEBHOOK_URL=${N8N_WEBHOOK_URL:-http://localhost:5678/}
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-America/Sao_Paulo}
+      # Code node em runner externo (container `runners`)
+      - N8N_RUNNERS_MODE=external
+      - N8N_RUNNERS_BROKER_LISTEN_ADDRESS=0.0.0.0
+      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN:?defina N8N_RUNNERS_AUTH_TOKEN no .env}
+    volumes:
+      # SQLite, credenciais, chave de criptografia e os nodes da comunidade (faça backup)
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      n8n-init:
+        condition: service_completed_successfully
+      epidemologia-db:
+        condition: service_healthy
+
+  runners:
+    image: n8nio/runners:${N8N_VERSION:-2.49.6}
+    restart: unless-stopped
+    environment:
+      - N8N_RUNNERS_TASK_BROKER_URI=http://n8n:5679
+      - N8N_RUNNERS_AUTH_TOKEN=${N8N_RUNNERS_AUTH_TOKEN:?defina N8N_RUNNERS_AUTH_TOKEN no .env}
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-America/Sao_Paulo}
+    depends_on:
+      - n8n
+
+  # banco só do chatbot (cadastros e histórico da conversa), separado do `db` da API
+  epidemologia-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    # fuso do servidor: now() e as datas exibidas seriam UTC sem isso
+    command: postgres -c timezone=${GENERIC_TIMEZONE:-America/Sao_Paulo}
+    # só no próprio PC (pgAdmin, DBeaver)
+    ports:
+      - "127.0.0.1:${EPIDEMOLOGIA_DB_PORT:-5436}:5432"
+    environment:
+      - POSTGRES_DB=epidemologia
+      - POSTGRES_USER=epidemologia
+      - POSTGRES_PASSWORD=${EPIDEMOLOGIA_DB_PASSWORD:?defina EPIDEMOLOGIA_DB_PASSWORD no .env}
+    volumes:
+      - epidemologia_db:/var/lib/postgresql/data
+      # cria as tabelas só quando o volume está vazio; num banco existente, veja o cabeçalho do arquivo
+      - ./chatbot/epidemologia.sql:/docker-entrypoint-initdb.d/epidemologia.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U epidemologia -d epidemologia"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # WhatsApp: recebe as mensagens e as manda para o webhook do n8n
+  evolution-api:
+    # versão fixa: a tag latest aponta para release candidate
+    image: evoapicloud/evolution-api:${EVOLUTION_VERSION:-v2.3.7}
+    restart: unless-stopped
+    # manager (QR code) em http://localhost:8081/manager; 8080 é do site
+    ports:
+      - "127.0.0.1:${EVOLUTION_PORT:-8081}:8080"
+    # a imagem traz um .env de exemplo; o que não estiver aqui usa o valor dele
+    environment:
+      - SERVER_URL=http://localhost:${EVOLUTION_PORT:-8081}
+      # sem isso a imagem usa a chave pública do .env de exemplo
+      - AUTHENTICATION_API_KEY=${EVOLUTION_API_KEY:?defina EVOLUTION_API_KEY no .env}
+      - DATABASE_PROVIDER=postgresql
+      - DATABASE_CONNECTION_URI=postgresql://evolution:${EVOLUTION_DB_PASSWORD:?defina EVOLUTION_DB_PASSWORD no .env}@evolution-postgres:5432/evolution?schema=evolution_api
+      - CACHE_REDIS_ENABLED=true
+      - CACHE_REDIS_URI=redis://evolution-redis:6379/6
+      - CACHE_LOCAL_ENABLED=false
+      # não descarta instâncias desconectadas da memória
+      - DEL_INSTANCE=false
+      - LANGUAGE=pt-BR
+      - TELEMETRY_ENABLED=false
+      - LOG_LEVEL=ERROR,WARN,INFO,LOG,WEBHOOKS
+    volumes:
+      # sessões do WhatsApp: sem ele, cada recriação do container pede QR code de novo
+      - evolution_instances:/evolution/instances
+    # default: internet e n8n; evolution-internal: Postgres e Redis
+    networks:
+      - default
+      - evolution-internal
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+      evolution-redis:
+        condition: service_healthy
+
+  evolution-postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=evolution
+      - POSTGRES_USER=evolution
+      - POSTGRES_PASSWORD=${EVOLUTION_DB_PASSWORD:?defina EVOLUTION_DB_PASSWORD no .env}
+    volumes:
+      - evolution_postgres:/var/lib/postgresql/data
+    networks:
+      - evolution-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolution -d evolution"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  evolution-redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # só cache: as instâncias ficam no Postgres, então não precisa de volume
+    networks:
+      - evolution-internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  n8n_data:
+  epidemologia_db:
+  evolution_instances:
+  evolution_postgres:
+
+networks:
+  # sem saída para a internet: só o Postgres e o Redis da Evolution
+  evolution-internal:
+    internal: true
