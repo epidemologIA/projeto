@@ -48,6 +48,12 @@ Respostas de erro: `400` dados inválidos (`{"message", "errors": {campo: [...]}
 - **Modelo**: a API importa `inference.py` da pasta `ML_DIR` (variável de ambiente; padrão
   o caminho do ml-train em `app/config.py`) e carrega modelos e dados uma vez
   por processo, na primeira requisição (alguns segundos). Após retreinar, reinicie a API.
+- **Arquivos necessários em `ML_DIR`**: `inference.py`, `epiweek.py`, `models/manifest.json`,
+  `models/xgb_*.json`, `cache/panel_final.parquet`, `cache/drugs_monthly.parquet`,
+  `ref/municipios.csv` e `ref/estados.csv`. Sem eles a previsão responde `503`.
+- **Docker**: o `docker-compose.yml` monta a pasta do host `ML_DIR_HOST` (padrão
+  `../projeto-ml-train/ml-train`, relativo ao compose) em `/ml`, só leitura, com `ML_DIR=/ml`.
+  Ex.: `ML_DIR_HOST=/dados/ml-train docker compose up`.
 - **Municípios**: código IBGE de 6 dígitos (`mun6`), lido de `ML_DIR/ref/municipios.csv`. O
   relatório da farmácia acha o município pelo nome da cidade + UF cadastrados (sem acento/caixa).
 - **Relatório**: `app/relatorios/montagem.py` converte a previsão no contrato
