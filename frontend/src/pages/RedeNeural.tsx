@@ -63,7 +63,9 @@ export default function RedeNeural() {
         <div className="flex flex-wrap items-center gap-2.5">
           <label htmlFor="cidade" className="text-[13px] text-muted">Município</label>
           <select id="cidade" className="campo w-auto" value={cidade} onChange={e => trocar(e.target.value)}>
-            {Object.entries(CIDADES).map(([id, x]) => <option key={id} value={id}>{x.nome}</option>)}
+            {Object.entries(CIDADES)
+              .sort(([, a], [, b]) => a.nome.localeCompare(b.nome, 'pt-BR'))
+              .map(([id, x]) => <option key={id} value={id}>{x.nome}</option>)}
           </select>
           <button type="button" className="btn-accent" onClick={rodar}>▶ Executar previsão</button>
           <button type="button" className="btn-line" onClick={pausar}>{pausado ? 'Continuar' : 'Pausar'}</button>
@@ -153,7 +155,7 @@ export default function RedeNeural() {
             </div>
             <p className="text-muted">
               {pronto
-                ? `Probabilidade baixa: a incidência recente está bem abaixo do limiar de surto deste município (${c.limiar.toLocaleString('pt-BR')} casos por 100 mil por semana).`
+                ? `${nivel === 'estável' ? 'Probabilidade baixa' : `Nível ${nivel}`}: o limiar de surto deste município é ${c.limiar.toLocaleString('pt-BR')} casos por 100 mil por semana.`
                 : 'A rede está lendo as 8 semanas.'}
             </p>
             <table className="w-full border-collapse text-[13.5px] tabular-nums">

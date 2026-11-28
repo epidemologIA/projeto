@@ -13,15 +13,62 @@ export type Cidade = {
   serie: [number, number][]
 }
 
+/** As 27 capitais (inference.py, semana 202642), em ordem alfabética. */
 export const CIDADES: Record<string, Cidade> = {
-  '250750': {
-    nome: 'João Pessoa/PB', limiar: 45.0, prob: 0.018, prev: [10.6, 9.4, 9.0, 8.2],
-    serie: [[35, 77], [36, 83], [37, 80], [38, 74], [39, 79], [40, 95], [41, 103], [42, 100]],
-  },
-  '521190': {
-    nome: 'Jataí/GO', limiar: 248.9, prob: 0.025, prev: [15.0, 16.8, 19.1, 18.5],
-    serie: [[35, 18], [36, 12], [37, 10], [38, 9], [39, 16], [40, 17], [41, 29], [42, 15]],
-  },
+  '280030': { nome: "Aracaju/SE", limiar: 11.2, prob: 0.005, prev: [4.9, 4.4, 4.3, 3.9],
+    serie: [[35, 33], [36, 47], [37, 47], [38, 41], [39, 38], [40, 40], [41, 30], [42, 32]] },
+  '310620': { nome: "Belo Horizonte/MG", limiar: 224.7, prob: 0.004, prev: [6.2, 6.9, 8.0, 8.5],
+    serie: [[35, 24], [36, 57], [37, 118], [38, 140], [39, 165], [40, 122], [41, 148], [42, 120]] },
+  '150140': { nome: "Belém/PA", limiar: 10.0, prob: 0.001, prev: [0.7, 0.6, 0.8, 0.8],
+    serie: [[35, 18], [36, 16], [37, 15], [38, 11], [39, 12], [40, 9], [41, 9], [42, 9]] },
+  '140010': { nome: "Boa Vista/RR", limiar: 48.3, prob: 0.007, prev: [2.7, 2.6, 2.7, 2.8],
+    serie: [[35, 28], [36, 9], [37, 14], [38, 21], [39, 19], [40, 15], [41, 11], [42, 13]] },
+  '530010': { nome: "Brasília/DF", limiar: 50.0, prob: 0.003, prev: [3.9, 4.5, 5.2, 6.0],
+    serie: [[35, 77], [36, 93], [37, 77], [38, 71], [39, 86], [40, 85], [41, 115], [42, 152]] },
+  '500270': { nome: "Campo Grande/MS", limiar: 162.3, prob: 0.001, prev: [0.3, 0.3, 0.5, 0.6],
+    serie: [[35, 1], [36, 2], [37, 2], [38, 3], [39, 2], [40, 4], [41, 3], [42, 2]] },
+  '510340': { nome: "Cuiabá/MT", limiar: 38.8, prob: 0.001, prev: [0.5, 0.6, 0.6, 0.8],
+    serie: [[35, 11], [36, 10], [37, 6], [38, 3], [39, 2], [40, 5], [41, 4], [42, 6]] },
+  '410690': { nome: "Curitiba/PR", limiar: 10.0, prob: 0.001, prev: [0.5, 0.6, 0.6, 0.6],
+    serie: [[35, 3], [36, 3], [37, 2], [38, 2], [39, 14], [40, 12], [41, 12], [42, 13]] },
+  '420540': { nome: "Florianópolis/SC", limiar: 10.0, prob: 0.006, prev: [2.9, 2.8, 2.8, 2.8],
+    serie: [[35, 15], [36, 10], [37, 21], [38, 8], [39, 14], [40, 20], [41, 21], [42, 40]] },
+  '230440': { nome: "Fortaleza/CE", limiar: 145.7, prob: 0.0, prev: [1.2, 1.1, 1.1, 1.1],
+    serie: [[35, 52], [36, 61], [37, 73], [38, 84], [39, 64], [40, 42], [41, 41], [42, 33]] },
+  '520870': { nome: "Goiânia/GO", limiar: 109.4, prob: 0.015, prev: [29.2, 32.9, 35.4, 44.8],
+    serie: [[35, 338], [36, 369], [37, 400], [38, 352], [39, 352], [40, 417], [41, 457], [42, 451]] },
+  '250750': { nome: "João Pessoa/PB", limiar: 45.0, prob: 0.018, prev: [10.6, 9.4, 9.0, 8.2],
+    serie: [[35, 77], [36, 83], [37, 80], [38, 74], [39, 79], [40, 95], [41, 103], [42, 100]] },
+  '160030': { nome: "Macapá/AP", limiar: 10.0, prob: 0.0, prev: [0.3, 0.3, 0.3, 0.3],
+    serie: [[35, 6], [36, 6], [37, 1], [38, 8], [39, 2], [40, 1], [41, 0], [42, 1]] },
+  '270430': { nome: "Maceió/AL", limiar: 16.2, prob: 0.001, prev: [3.1, 2.9, 2.7, 2.4],
+    serie: [[35, 79], [36, 45], [37, 79], [38, 56], [39, 43], [40, 31], [41, 31], [42, 26]] },
+  '130260': { nome: "Manaus/AM", limiar: 10.0, prob: 0.001, prev: [0.8, 1.0, 1.1, 1.1],
+    serie: [[35, 36], [36, 25], [37, 25], [38, 24], [39, 21], [40, 20], [41, 20], [42, 17]] },
+  '240810': { nome: "Natal/RN", limiar: 106.0, prob: 0.001, prev: [4.0, 3.7, 3.6, 3.7],
+    serie: [[35, 36], [36, 27], [37, 41], [38, 31], [39, 34], [40, 27], [41, 33], [42, 34]] },
+  '172100': { nome: "Palmas/TO", limiar: 75.9, prob: 0.003, prev: [3.7, 3.7, 3.6, 4.0],
+    serie: [[35, 11], [36, 9], [37, 18], [38, 18], [39, 9], [40, 9], [41, 8], [42, 37]] },
+  '431490': { nome: "Porto Alegre/RS", limiar: 10.0, prob: 0.0, prev: [1.2, 1.3, 1.2, 1.3],
+    serie: [[35, 6], [36, 4], [37, 3], [38, 10], [39, 24], [40, 22], [41, 19], [42, 31]] },
+  '110020': { nome: "Porto Velho/RO", limiar: 10.0, prob: 0.002, prev: [0.3, 0.3, 0.4, 0.5],
+    serie: [[35, 0], [36, 3], [37, 0], [38, 2], [39, 2], [40, 1], [41, 0], [42, 3]] },
+  '261160': { nome: "Recife/PE", limiar: 10.0, prob: 0.004, prev: [4.7, 4.4, 4.8, 4.0],
+    serie: [[35, 107], [36, 137], [37, 134], [38, 157], [39, 127], [40, 129], [41, 83], [42, 72]] },
+  '120040': { nome: "Rio Branco/AC", limiar: 29.7, prob: 0.077, prev: [7.4, 9.6, 9.2, 11.4],
+    serie: [[35, 11], [36, 5], [37, 12], [38, 16], [39, 9], [40, 28], [41, 34], [42, 35]] },
+  '330455': { nome: "Rio de Janeiro/RJ", limiar: 34.1, prob: 0.01, prev: [2.8, 3.1, 3.3, 3.6],
+    serie: [[35, 78], [36, 62], [37, 89], [38, 114], [39, 152], [40, 136], [41, 148], [42, 204]] },
+  '292740': { nome: "Salvador/BA", limiar: 14.2, prob: 0.005, prev: [3.9, 3.9, 3.9, 3.7],
+    serie: [[35, 236], [36, 271], [37, 204], [38, 215], [39, 158], [40, 146], [41, 121], [42, 102]] },
+  '211130': { nome: "São Luís/MA", limiar: 10.0, prob: 0.0, prev: [0.9, 0.8, 0.8, 0.9],
+    serie: [[35, 69], [36, 51], [37, 45], [38, 32], [39, 34], [40, 23], [41, 15], [42, 3]] },
+  '355030': { nome: "São Paulo/SP", limiar: 10.0, prob: 0.002, prev: [0.9, 0.9, 1.1, 1.0],
+    serie: [[35, 84], [36, 76], [37, 78], [38, 99], [39, 114], [40, 126], [41, 113], [42, 129]] },
+  '221100': { nome: "Teresina/PI", limiar: 32.2, prob: 0.0, prev: [2.0, 1.8, 1.8, 1.8],
+    serie: [[35, 54], [36, 57], [37, 39], [38, 47], [39, 30], [40, 25], [41, 22], [42, 16]] },
+  '320530': { nome: "Vitória/ES", limiar: 72.6, prob: 0.093, prev: [10.4, 11.9, 12.4, 13.6],
+    serie: [[35, 20], [36, 17], [37, 28], [38, 20], [39, 27], [40, 26], [41, 29], [42, 34]] },
 }
 
 /** Limiares de probabilidade dos níveis de alerta (models/manifest.json). */
@@ -131,11 +178,14 @@ export function criarRede(cv: HTMLCanvasElement, ev: Eventos) {
     W = Math.max(900, box.width); dpr = Math.min(2, window.devicePixelRatio || 1)
     cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    const top = 96, bot = H - 28, cy = (top + bot) / 2
-    const xs = { in: 200, g1: W * 0.47, g2: W * 0.68, out: W * 0.89 }
+    const top = 112, bot = H - 28, cy = (top + bot) / 2
+    const xs = { in: 200, g1: W * 0.47, g2: W * 0.68, out: W * 0.88 }
+    ctx.font = `11px ${MONO}`
     const panels: Painel[] = CAMADAS.map(c => {
       const x = xs[c.id], wide = c.id === 'in'
-      const pw = wide ? 196 : 76, px = wide ? x - pw + 14 : x - pw / 2
+      // largura pelo texto mais longo do cabeçalho, para nada sair da caixa
+      const txt = Math.max(ctx.measureText(`Neurônios: ${c.n}`).width, ctx.measureText(`Ativação: ${c.id === 'out' ? 'sigmoide' : 'tanh'}`).width)
+      const pw = wide ? 196 : Math.ceil(txt) + 18, px = wide ? x - pw + 14 : x - pw / 2
       const ys: number[] = []
       if (c.mostra === 1) ys.push(cy)
       else for (let i = 0; i < c.mostra; i++) ys.push(top + 14 + (i * (bot - top - 28)) / (c.mostra - 1))
@@ -280,9 +330,9 @@ export function criarRede(cv: HTMLCanvasElement, ev: Eventos) {
     P.hubG1.forEach((c, j) => traco(g, c, tinge(S1[j] * 1.6, c), k * vivo * pulso(c) * (0.18 + 0.38 * ativ.g1[j]), 1.1, tm))
     P.g1g2.forEach(e => traco(g, e.c, tinge(W2[e.a][e.b], e.c), k * vivo * pulso(e.c) * (0.06 + 0.16 * ativ.g1[e.a] * Math.abs(W2[e.a][e.b])), 1, tm))
     P.g2out.forEach((c, j) => traco(g, c, tinge(W3[j], c), k * pulso(c) * (0.14 + 0.34 * ativ.g2[j] * fim), 1.1, tm))
-    const gr = g.createRadialGradient(hub[0], hub[1], 0, hub[0], hub[1], 34)
-    gr.addColorStop(0, `rgba(255,255,255,${0.55 * k + 0.25})`); gr.addColorStop(1, 'rgba(255,255,255,0)')
-    g.fillStyle = gr; g.fillRect(hub[0] - 34, hub[1] - 34, 68, 68)
+    const gr = g.createRadialGradient(hub[0], hub[1], 0, hub[0], hub[1], 20)
+    gr.addColorStop(0, `rgba(255,255,255,${0.3 * k + 0.1})`); gr.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = gr; g.fillRect(hub[0] - 20, hub[1] - 20, 40, 40)
     if (hov) destaques().forEach(c => traco(g, c, '255,255,255', 0.85, 1.3, tm))
     // pulsos: ponto com rastro curto
     particulas.forEach(p => {
@@ -333,6 +383,10 @@ export function criarRede(cv: HTMLCanvasElement, ev: Eventos) {
         ctx.textAlign = 'left'
       }
     })
+    // o feixe central é só um atalho de desenho: na rede, cada entrada liga a todos os neurônios da GRU 1
+    ctx.fillStyle = COR.textoSuave; ctx.font = `10.5px ${MONO}`; ctx.textAlign = 'center'
+    ctx.fillText('cada entrada liga', hub[0], hub[1] + 46); ctx.fillText('aos 64 neurônios', hub[0], hub[1] + 60)
+    ctx.textAlign = 'left'
     // rótulo da semana sendo lida
     ctx.fillStyle = COR.textoSuave; ctx.font = `12px ${MONO}`
     const s = CIDADES[cidade].serie[Math.max(0, semana)]
