@@ -15,14 +15,18 @@ Regras:
   1=confirmado, 2=descartado), códigos iguais em 2017-2021 e 2025-2026; mantém o resto,
   inclusive vazio (suspeito/provável, convenção InfoDengue). Os arquivos públicos de dengue
   2025/2026 já vêm sem nenhum CLASSI_FIN = 5;
+- semana = epiweek(DT_SIN_PRI) calculada em SQL (SEM_PRI só se a data for inválida): em
+  CHIKBR24/ZIKABR24 o SEM_PRI vem 1 semana adiantado em ~6-13% das linhas; nos outros anos
+  SEM_PRI == epiweek(DT_SIN_PRI) em 100% da amostra;
 - descarta linhas com mun6 ou semana nulos/inválidos (contagem impressa);
 - tabela longa esparsa: só pares (mun6, epiweek) com >= 1 caso de alguma doença; o
   build_panel.py preenche os zeros.
-Usa arquivos BR17..BR21, BR25 e BR26 (protocolo v2 do PLAN.md).
+Usa arquivos BR17..BR26 (protocolo v2 do PLAN.md + 2022-2024 para histórico).
 sample(): grava cache/sample_municipalities.csv (lista fixa de municípios do protocolo v2) e
 cache/final_municipalities.csv (todos os elegíveis, treino final).
 """
 import random
+from collections import Counter
 import zipfile
 from pathlib import Path
 
@@ -34,7 +38,11 @@ RAW = Path("/home/forge/prog/projects/hackathon/dados/data")
 CACHE = Path(__file__).parent / "cache"
 OUT = CACHE / "cases_weekly.parquet"
 SRC = {"dengue": "dengue/DENGBR", "chik": "chikungunya/CHIKBR", "zika": "zika/ZIKABR"}
-YEARS = ("17", "18", "19", "20", "21", "25", "26")
+YEARS = ("17", "18", "19", "20", "21", "22", "23", "24", "25", "26")
+# epiweek(DT_SIN_PRI) em SQL, igual a epiweek.py (domingo; o ano é o da quarta-feira)
+_DOM = "(TRY_CAST(DT_SIN_PRI AS DATE) - dayofweek(TRY_CAST(DT_SIN_PRI AS DATE))::INT)"
+_J4 = f"make_date(year({_DOM} + 3), 1, 4)"
+_EW = f"year({_DOM} + 3) * 100 + date_diff('day', {_J4} - dayofweek({_J4})::INT, {_DOM}) // 7 + 1"
 DESCARTADO = {"dengue": "5", "chik": "5", "zika": "2"}
 
 
@@ -119,7 +127,8 @@ def build() -> None:
                 con.execute(f"""
                     CREATE OR REPLACE TEMP TABLE ok AS
                     SELECT TRY_CAST(left(trim(ID_MN_RESI), 6) AS INT) AS mun6,
-                           TRY_CAST(trim(SEM_PRI) AS INT) AS epiweek, DT_SIN_PRI,
+                           coalesce({_EW}, TRY_CAST(trim(SEM_PRI) AS INT)) AS epiweek,
+                           TRY_CAST(trim(SEM_PRI) AS INT) AS sem_pri, DT_SIN_PRI,
                            {_extras_sql(cols)},
                            {", ".join(f"{n} IS NOT NULL AND trim({n}) <> '' AS f_{n}"
                                       if n in cols else f"false AS f_{n}" for n in FONTES)}
@@ -137,16 +146,18 @@ def build() -> None:
                 fill.append({"doenca": doenca, "ano": 2000 + int(yy),
                              **dict(zip(FONTES + ["atraso"], fr))})
                 check += con.execute(
-                    f"SELECT TRY_CAST(DT_SIN_PRI AS DATE), epiweek FROM ok "
+                    f"SELECT TRY_CAST(DT_SIN_PRI AS DATE), epiweek, sem_pri, '{tmp.name}' FROM ok "
                     f"WHERE NOT ({bad}) USING SAMPLE 2000"
                 ).fetchall()
                 print(f"{tmp.name}: {tot} linhas, {desc} descartados ("
                       f"{100 * desc / tot:.1f}%), {inval} inválidos (mun6/semana)")
             finally:
                 tmp.unlink(missing_ok=True)
-    amostra = [(d, w) for d, w in check if d is not None]
-    ok = sum(epiweek(d) == w for d, w in amostra)
-    print(f"SEM_PRI == epiweek(DT_SIN_PRI): {100 * ok / len(amostra):.2f}% de {len(amostra)}")
+    amostra = [r for r in check if r[0] is not None]
+    assert all(epiweek(d) == w for d, w, _, _ in amostra), "semana SQL != epiweek.py"
+    ok = sum(epiweek(d) == sp for d, _, sp, _ in amostra)
+    print(f"SEM_PRI == epiweek(DT_SIN_PRI): {100 * ok / len(amostra):.2f}% de {len(amostra)}; "
+          f"divergentes por arquivo: {Counter(f for d, _, sp, f in amostra if epiweek(d) != sp)}")
     por_doenca = ", ".join(f"coalesce(sum(n) FILTER (WHERE doenca = '{d}'), 0)::INT AS {d}"
                            for d in SRC)
     extras = ", ".join(f"sum({k})::INT AS {k}" for k in EXTRAS)
@@ -198,5 +209,5 @@ def sample(n: int = 560, seed: int = 42) -> None:
 
 
 if __name__ == "__main__":
+    # sample() não roda aqui: as listas de municípios ficam congeladas (rodar à mão se preciso)
     build()
-    sample()
