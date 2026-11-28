@@ -299,12 +299,12 @@ a tendência.
 \begin{tabela}
   \centering\zebra
   \begin{tabularx}{\linewidth}{>{\bfseries}L C C}
-    \linhacab \cab{Categoria} & \cab{vs. semana anterior} & \cab{vs. mesmo período de \VAR{ano - 1}} \\
+    \linhacab \cab{Categoria} & \cab{vs. período anterior} & \cab{vs. mesmo período de \VAR{ano - 1}} \\
 \BLOCK{for v in vendas}
-    \VAR{v.categoria} & \VAR{v.variacao_semana | pct} & \VAR{v.variacao_ano | pct} \\
+    \VAR{v.categoria} & \VAR{v.variacao_semana | pct if v.variacao_semana is not none else '--'} & \VAR{v.variacao_ano | pct if v.variacao_ano is not none else '--'} \\
 \BLOCK{endfor}
   \end{tabularx}
-  \captionof{table}{Variação nas vendas (ANVISA/SNGPC e farmácias parceiras)}
+  \captionof{table}{Variação nas vendas de medicamentos controlados (ANVISA/SNGPC)}
 \end{tabela}
 \BLOCK{endif}
 
@@ -321,7 +321,7 @@ a tendência.
     Umidade relativa & \VAR{clima.umidade | num(0)}\% & \VAR{clima.umidade_normal | num(0)}\%
       & \VAR{(clima.umidade - clima.umidade_normal) | delta(' p.p.', 0)} \\
   \end{tabularx}
-  \captionof{table}{Clima em \VAR{f.cidade} (INMET). Calor e chuva acima do normal favorecem o \emph{Aedes aegypti}}
+  \captionof{table}{Clima em \VAR{f.cidade} (NASA POWER). Calor e chuva acima do normal favorecem o \emph{Aedes aegypti}}
 \end{tabela}
 \BLOCK{endif}
 
@@ -332,7 +332,7 @@ a tendência.
   \begin{tabularx}{\linewidth}{>{\bfseries}C C C}
     \linhacab \cab{Ano} & \cab{Casos notificados (SE \VAR{semana - 3}--\VAR{semana})} & \cab{Variação vs. média} \\
 \BLOCK{for h in historico}
-    \VAR{h.ano} & \VAR{h.casos | inteiro} & \VAR{h.variacao | pct} \\
+    \VAR{h.ano} & \VAR{h.casos | inteiro} & \VAR{h.variacao | pct if h.variacao is not none else '--'} \\
 \BLOCK{endfor}
   \end{tabularx}
   \captionof{table}{Notificações de \VAR{doenca_principal | lower} no mesmo período (SINAN)}
@@ -342,8 +342,8 @@ a tendência.
 %% ------------------------------------------------------------ estoque ----
 \section{Recomendações de estoque}\label{sec:estoque}
 
-Sugestões calculadas a partir da demanda prevista para as próximas
-\VAR{previsao | length} semanas. Ajuste conforme o giro e o prazo de entrega de cada fornecedor.
+Sugestões estimadas a partir da previsão de casos para as próximas
+\VAR{previsao | length} semanas (não de dados de venda). Ajuste conforme o giro e o prazo de entrega de cada fornecedor.
 
 \begin{tabela}
   \centering\zebra
@@ -360,14 +360,16 @@ Sugestões calculadas a partir da demanda prevista para as próximas
 \section{Metodologia e limitações}
 
 \begin{itemize}[leftmargin=1.2em, itemsep=0.3em, label=\textcolor{destaque}{\textbullet}]
-  \item \textbf{Modelo:} rede neural recorrente (LSTM) treinada com séries semanais de buscas,
-        vendas de medicamentos e clima, calibrada com as notificações do SINAN.
-  \item \textbf{Confiança de \VAR{kpi.confianca}\%:} proporção de semanas em que o valor observado
-        ficou dentro do intervalo previsto na validação do modelo para esta região.
-  \item \textbf{Limitações:} buscas e vendas são indicadores indiretos e podem subir por outros
-        motivos (notícias, campanhas, promoções). Use este relatório como apoio à decisão,
-        junto com o histórico de vendas do próprio estabelecimento.
-  \item \textbf{Fontes:} ANVISA (SNGPC), INMET, Ministério da Saúde (SINAN), Google Trends, IBGE.
+  \item \textbf{Modelo:} aprendizado de máquina treinado com séries semanais de notificações
+        do SINAN, clima e vendas de medicamentos controlados\BLOCK{if buscas} e buscas na internet\BLOCK{endif}.
+        Os valores previstos são estimativas.
+  \item \textbf{Confiança de \VAR{kpi.confianca}\%:} indicador de confiabilidade informado pelo
+        modelo para esta região.
+  \item \textbf{Limitações:} clima e vendas de medicamentos controlados são indicadores indiretos
+        e podem variar por outros motivos. Não há dados de vendas de medicamentos isentos de
+        prescrição; as recomendações de estoque derivam da previsão de casos. Use este relatório
+        como apoio à decisão, junto com o histórico de vendas do próprio estabelecimento.
+  \item \textbf{Fontes:} ANVISA (SNGPC), NASA POWER, Ministério da Saúde (SINAN)\BLOCK{if buscas}, Google Trends\BLOCK{endif}, IBGE.
 \end{itemize}
 
 \vfill

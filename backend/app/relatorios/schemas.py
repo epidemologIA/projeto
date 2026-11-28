@@ -38,8 +38,9 @@ class _BuscaSchema(Schema):
 
 class _VendaSchema(Schema):
     categoria = fields.String(required=True)
-    variacao_semana = fields.Float(required=True)
-    variacao_ano = fields.Float(required=True)  # vs. mesmo período do ano anterior
+    # None = sem dado de comparação (o SNGPC é mensal e tem lacunas)
+    variacao_semana = fields.Float(required=True, allow_none=True)  # vs. período anterior
+    variacao_ano = fields.Float(required=True, allow_none=True)  # vs. mesmo período do ano anterior
 
 
 class _ClimaSchema(Schema):
@@ -54,7 +55,7 @@ class _ClimaSchema(Schema):
 class _HistoricoSchema(Schema):
     ano = fields.Integer(required=True)
     casos = fields.Integer(required=True)  # notificações no mesmo período (SINAN)
-    variacao = fields.Float(required=True)  # % vs. média dos anos anteriores
+    variacao = fields.Float(required=True, allow_none=True)  # % vs. média dos anos anteriores
 
 
 class _RecomendacaoSchema(Schema):

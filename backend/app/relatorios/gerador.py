@@ -175,7 +175,7 @@ def _grafico(serie: list[dict], previsao: list[dict], largura=15.9, altura=6.0) 
     n = len(pontos)
     vmax = max(max(p["valor"], p["media"], p.get("superior", 0)) for p in pontos)
     passo = _passo_eixo(vmax)
-    topo = math.ceil(vmax / passo) * passo
+    topo = max(math.ceil(vmax / passo), 1) * passo  # série toda zerada ainda tem eixo
 
     def x(i):
         return round(i * largura / (n - 1), 3)
@@ -212,7 +212,7 @@ def _grafico(serie: list[dict], previsao: list[dict], largura=15.9, altura=6.0) 
 
 
 def _passo_eixo(vmax: float) -> float:
-    bruto = vmax / 4
+    bruto = max(vmax / 4, 0.25)
     mag = 10 ** math.floor(math.log10(bruto))
     for m in (1, 2, 2.5, 5, 10):
         if m * mag >= bruto:
