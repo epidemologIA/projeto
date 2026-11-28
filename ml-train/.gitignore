@@ -7,4 +7,4 @@ artifacts/
 artifacts_delta/
 artifacts_v2/
 artifacts_v2_delta/
-models/
+artifacts_final/preds/
