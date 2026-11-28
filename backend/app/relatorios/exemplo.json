@@ -1,0 +1,75 @@
+{
+  "farmacia": {
+    "nome": "Drogaria São José & Filhos",
+    "cnpj": "11222333000181",
+    "cidade": "João Pessoa",
+    "estado": "PB"
+  },
+  "macro_regiao": "1ª Macrorregião de Saúde",
+  "semana": 48,
+  "ano": 2026,
+  "emitido_em": "2026-11-28",
+  "doenca_principal": "Dengue",
+  "nivel_alerta": "alerta",
+  "confianca": 0.82,
+  "resumo": "O modelo prevê aumento de casos de dengue em João Pessoa nas próximas quatro semanas, puxado pelo crescimento das buscas por sintomas e pela alta nas vendas de antitérmicos. Recomendamos reforçar o estoque de analgésicos, soro de reidratação e repelentes.",
+  "serie": [
+    {"semana": 37, "valor": 18.0, "media": 20.5},
+    {"semana": 38, "valor": 17.2, "media": 19.8},
+    {"semana": 39, "valor": 19.1, "media": 19.0},
+    {"semana": 40, "valor": 21.4, "media": 18.6},
+    {"semana": 41, "valor": 24.0, "media": 18.9},
+    {"semana": 42, "valor": 27.8, "media": 19.4},
+    {"semana": 43, "valor": 30.5, "media": 20.1},
+    {"semana": 44, "valor": 33.9, "media": 21.0},
+    {"semana": 45, "valor": 36.2, "media": 22.3},
+    {"semana": 46, "valor": 39.8, "media": 23.5},
+    {"semana": 47, "valor": 42.1, "media": 24.8},
+    {"semana": 48, "valor": 45.6, "media": 25.9}
+  ],
+  "previsao": [
+    {"semana": 49, "valor": 49.3, "inferior": 44.0, "superior": 55.1, "media": 27.0},
+    {"semana": 50, "valor": 53.0, "inferior": 45.2, "superior": 61.4, "media": 28.4},
+    {"semana": 51, "valor": 55.8, "inferior": 45.9, "superior": 66.9, "media": 29.9},
+    {"semana": 52, "valor": 54.1, "inferior": 42.7, "superior": 67.5, "media": 31.2}
+  ],
+  "doencas": [
+    {"nome": "Dengue", "variacao": 87, "nivel": "alerta"},
+    {"nome": "Chikungunya", "variacao": 34, "nivel": "atencao"},
+    {"nome": "Zika", "variacao": -6, "nivel": "estavel"}
+  ],
+  "buscas": [
+    {"termo": "dengue sintomas", "indice": 82, "variacao": 140},
+    {"termo": "dengue", "indice": 74, "variacao": 96},
+    {"termo": "repelente", "indice": 61, "variacao": 58},
+    {"termo": "dor atrás dos olhos", "indice": 37, "variacao": 210},
+    {"termo": "chikungunya", "indice": 22, "variacao": 31}
+  ],
+  "vendas": [
+    {"categoria": "Antitérmicos e analgésicos", "variacao_semana": 18, "variacao_ano": 64},
+    {"categoria": "Soro de reidratação oral", "variacao_semana": 25, "variacao_ano": 71},
+    {"categoria": "Repelentes", "variacao_semana": 31, "variacao_ano": 92},
+    {"categoria": "Antialérgicos", "variacao_semana": 4, "variacao_ano": 12}
+  ],
+  "clima": {
+    "temperatura_media": 28.4,
+    "temperatura_normal": 26.9,
+    "chuva_mm": 142,
+    "chuva_normal_mm": 98,
+    "umidade": 81,
+    "umidade_normal": 76
+  },
+  "historico": [
+    {"ano": 2023, "casos": 212, "variacao": -18},
+    {"ano": 2024, "casos": 486, "variacao": 88},
+    {"ano": 2025, "casos": 301, "variacao": 16},
+    {"ano": 2026, "casos": 552, "variacao": 113}
+  ],
+  "recomendacoes": [
+    {"produto": "Paracetamol 500/750 mg", "variacao_demanda": 55, "sugestao": "Aumentar o pedido em 50% nas próximas 2 semanas", "prioridade": "alta"},
+    {"produto": "Dipirona 500 mg / gotas", "variacao_demanda": 48, "sugestao": "Aumentar o pedido em 40%", "prioridade": "alta"},
+    {"produto": "Soro de reidratação oral", "variacao_demanda": 62, "sugestao": "Dobrar o estoque mínimo", "prioridade": "alta"},
+    {"produto": "Repelentes (icaridina, DEET)", "variacao_demanda": 70, "sugestao": "Antecipar compra; risco de falta no fornecedor", "prioridade": "media"},
+    {"produto": "Antialérgicos", "variacao_demanda": 10, "sugestao": "Manter o pedido habitual", "prioridade": "baixa"}
+  ]
+}

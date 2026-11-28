@@ -1,0 +1,376 @@
+%% ============================================================================
+%% Relatório de demanda para farmácias — template Jinja2 + LaTeX
+%%
+%% Delimitadores Jinja (para não colidir com as chaves do LaTeX):
+%%   \ VAR {expressão}     valor (texto é escapado automaticamente)
+%%   \ BLOCK {for/if ...}  controle de fluxo
+%%   (escritos aqui com espaços para o Jinja não interpretá-los)
+%%
+%% Compila com pdflatex (Overleaf/olcli, latexmk) ou XeLaTeX (Tectonic).
+%% ============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage[scaled=0.92]{helvet}
+\else
+  \usepackage{fontspec}
+  \setsansfont{texgyreheros}[Extension=.otf, Scale=0.92,
+    UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\fi
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[brazilian]{babel}
+
+\usepackage[a4paper, top=2.6cm, bottom=2.6cm, left=1.9cm, right=1.9cm,
+            headheight=1.2cm, headsep=0.6cm, footskip=1.3cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage{tabularx, array, makecell}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{lastpage}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+%% ---------------------------------------------------------------- cores ----
+%% Paleta da marca
+\definecolor{noturno}{HTML}{1C0054}    % Azul Noturno — confiança, seriedade
+\definecolor{ciano}{HTML}{00A6C0}      % Ciano IA — tecnologia, dados
+\definecolor{turquesa}{HTML}{00D3C4}   % Verde-água — saúde, clima (One Health)
+\definecolor{claro}{HTML}{E3F8F8}      % Azul-claro — fundos
+%% Papéis no documento
+\colorlet{fundo}{noturno}              % capa
+\colorlet{destaque}{ciano}             % títulos de subseção, gráficos, marcadores
+\colorlet{cabecalho}{noturno}          % cabeçalho das tabelas
+\definecolor{tinta}{HTML}{1A1530}      % texto (noturno quase neutro)
+\definecolor{suave}{HTML}{5F6475}      % texto secundário
+\colorlet{zebraA}{claro}               % linhas das tabelas
+\definecolor{zebraB}{HTML}{C9EEF0}
+\definecolor{fio}{HTML}{DDE5EA}
+\definecolor{nivelbaixo}{HTML}{3F8F5A}
+\definecolor{nivelestavel}{HTML}{7D7B4F}
+\definecolor{nivelatencao}{HTML}{C98A1F}
+\definecolor{nivelalerta}{HTML}{E2622F}
+\definecolor{nivelsurto}{HTML}{D3343A}
+\definecolor{sobe}{HTML}{C2412D}
+\definecolor{desce}{HTML}{3F8F5A}
+\color{tinta}
+
+%% -------------------------------------------------------------- títulos ----
+\titleformat{\section}{\LARGE\bfseries\color{noturno}}{\thesection.}{0.45em}{}
+\titlespacing*{\section}{0pt}{1.2em}{0.8em}
+\titleformat{\subsection}{\large\bfseries\color{destaque}}{\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.5em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\linespread{1.12}
+
+\newcommand{\abertura}[1]{{\bfseries\color{destaque}#1\par}}
+
+%% ------------------------------------------------------------- tabelas ----
+\captionsetup[table]{font={small,bf}, labelsep=colon, skip=6pt, position=below}
+\captionsetup[figure]{font={small,bf}, labelsep=colon, skip=6pt}
+\renewcommand{\arraystretch}{1.45}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\cab}[1]{\textcolor{white}{\bfseries #1}}
+\newcommand{\zebra}{\rowcolors{2}{zebraA}{zebraB}}
+\newcommand{\linhacab}{\rowcolor{cabecalho}}
+
+%% selo arredondado (prioridade, nível)
+\newcommand{\selo}[2]{\tikz[baseline=(s.base)]\node[s/.style={}, fill=#1, text=white,
+  rounded corners=2pt, inner xsep=5pt, inner ysep=2pt, font=\footnotesize\bfseries](s){#2};}
+
+%% cartão de indicador (resumo)
+\newcommand{\cartao}[3]{%
+  \begin{tikzpicture}
+    \node[fill=zebraA, rounded corners=4pt, minimum width=3.95cm, minimum height=2.35cm,
+          inner sep=0pt] (c) {};
+    \fill[destaque] ([xshift=0pt]c.north west) ++(0,-0.08) rectangle ++(0.09,-2.19);
+    \node[anchor=north west, font=\scriptsize\bfseries, text=suave, align=left]
+      at ($(c.north west)+(0.3,-0.25)$) {\MakeUppercase{#1}};
+    \node[anchor=west, font=\fontsize{21}{22}\selectfont\bfseries, text=#3]
+      at ($(c.west)+(0.28,-0.05)$) {#2};
+  \end{tikzpicture}}
+
+%% logo VIGIA
+\newcommand{\logo}[2]{% #1 cor do texto, #2 escala
+  \begin{tikzpicture}[scale=#2, baseline=-0.6ex]
+    \draw[destaque, line width=1.3pt*#2] (0,0) circle (0.30);
+    \draw[turquesa, line width=1.1pt*#2] (0,0) circle (0.17);
+    \fill[destaque] (0,0) circle (0.07);
+    \node[anchor=west, text=#1, font=\bfseries\fontsize{14*#2}{14*#2}\selectfont,
+          inner sep=0pt] at (0.48,0) {V\,I\,G\,I\,A};
+  \end{tikzpicture}}
+
+%% ------------------------------------------------- cabeçalho e rodapé ----
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[L]{\logo{noturno}{0.9}}
+\fancyhead[R]{\small\bfseries\color{destaque}Relatório de Demanda · \VAR{f.cidade}/\VAR{f.estado}}
+\fancyfoot[C]{%
+  {\footnotesize\bfseries \thepage\ / \pageref*{LastPage}}\\[0.55em]
+  {\scriptsize\color{suave}
+   \textcolor{destaque}{\textbullet}~Site: \textbf{\VAR{contato.site}}\hspace{1.6em}
+   \textcolor{destaque}{\textbullet}~E-mail: \textbf{\VAR{contato.email}}\hspace{1.6em}
+   \textcolor{destaque}{\textbullet}~WhatsApp: \textbf{\VAR{contato.whatsapp}}}}
+
+\hypersetup{pdftitle={Relatório de Demanda — \VAR{f.nome}}, pdfauthor={VIGIA}}
+
+%% ============================================================================
+\begin{document}
+
+%% --------------------------------------------------------------- capa ----
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture, overlay]
+  \coordinate (NO) at (current page.north west);
+  \coordinate (SE) at (current page.south east);
+  %% fundo claro + "mapa de calor" de pontos (gerado pelo backend)
+  \fill[white] (current page.south west) rectangle (current page.north east);
+  \begin{scope}[shift={(NO)}]
+\BLOCK{for p in capa.pontos}
+    \fill[\VAR{p.cor}] (\VAR{p.x},\VAR{p.y}) circle (\VAR{p.r});
+\BLOCK{endfor}
+  \end{scope}
+  %% área escura com corte diagonal
+  \fill[fundo] ($(current page.south west)$) -- ($(current page.north west)+(0,-0.265*\paperheight)$)
+        -- ($(current page.north east)+(0,-0.335*\paperheight)$) -- (SE) -- cycle;
+
+  %% selo + título
+  \node[anchor=west, fill=destaque, text=white, font=\bfseries\fontsize{20}{24}\selectfont,
+        inner xsep=0.45cm, inner ysep=0.3cm, rounded corners=1.5pt]
+    at ($(current page.south west)+(1.75,0.445*\paperheight)$) {Relatório de Demanda Farmacêutica};
+  \node[anchor=north west, text=white, align=left, inner sep=0pt]
+    at ($(current page.south west)+(1.75,0.405*\paperheight)$) {%
+      {\bfseries\fontsize{30}{36}\selectfont Previsão de \VAR{doenca_principal}}\\[0.25cm]
+      {\fontsize{24}{30}\selectfont \VAR{f.cidade}/\VAR{f.estado} · SE \VAR{semana}/\VAR{ano}}};
+
+  %% dados do estabelecimento
+  \node[anchor=north west, text=white, align=left, inner sep=0pt, font=\small]
+    at ($(current page.south west)+(1.75,0.255*\paperheight)$) {%
+      \renewcommand{\arraystretch}{1.55}%
+      \begin{tabular}{@{}l@{\hspace{1.4em}}l@{}}
+        \textcolor{turquesa}{\bfseries FARMÁCIA}     & \VAR{f.nome} \\
+        \textcolor{turquesa}{\bfseries CNPJ}         & \VAR{f.cnpj | cnpj} \\
+\BLOCK{if macro_regiao}
+        \textcolor{turquesa}{\bfseries REGIÃO}       & \VAR{macro_regiao} \\
+\BLOCK{endif}
+        \textcolor{turquesa}{\bfseries EMITIDO EM}   & \VAR{emitido_em | data} \\
+        \textcolor{turquesa}{\bfseries HORIZONTE}    & SE \VAR{previsao[0].semana} a SE \VAR{previsao[-1].semana} \\
+      \end{tabular}};
+
+  \node[anchor=south west] at ($(current page.south west)+(1.75,1.6)$) {\logo{white}{1.25}};
+  \node[anchor=south east, text=white!55, font=\scriptsize]
+    at ($(current page.south east)+(-1.75,1.75)$) {Documento de uso exclusivo do estabelecimento};
+\end{tikzpicture}
+\null
+\newpage
+
+%% ------------------------------------------------------------ resumo ----
+\section*{Resumo}
+\addcontentsline{toc}{section}{Resumo}
+
+\abertura{\VAR{manchete}}
+
+\VAR{resumo}
+
+\vspace{0.6em}
+\noindent
+\cartao{Nível de alerta}{\VAR{nivel.rotulo}}{\VAR{nivel.cor}}\hfill
+\cartao{Variação prevista}{\VAR{kpi.variacao | pct(false)}}{destaque}\hfill
+\cartao{Pico previsto}{SE \VAR{kpi.pico_semana}}{tinta}\hfill
+\cartao{Confiança}{\VAR{kpi.confianca}\%}{tinta}
+
+\subsection*{Doenças monitoradas}
+\begin{table}[h]
+  \centering\zebra
+  \begin{tabularx}{\linewidth}{>{\bfseries}L C C}
+    \linhacab \cab{Doença} & \cab{Variação vs. média histórica} & \cab{Nível} \\
+\BLOCK{for d in doencas}
+    \VAR{d.nome} & \VAR{d.variacao | pct} & \VAR{d.nivel | selo_nivel} \\
+\BLOCK{endfor}
+  \end{tabularx}
+  \caption{Situação das arboviroses em \VAR{f.cidade}/\VAR{f.estado} na SE \VAR{semana}}
+\end{table}
+
+\subsection*{O que fazer agora}
+\begin{itemize}[leftmargin=1.2em, itemsep=0.25em, label=\textcolor{destaque}{\textbullet}]
+\BLOCK{for r in recomendacoes_altas}
+  \item \textbf{\VAR{r.produto}}: \VAR{r.sugestao}.
+\BLOCK{endfor}
+  \item Detalhes por produto na Seção~\ref{sec:estoque}.
+\end{itemize}
+
+\vspace{0.3em}
+{\footnotesize\color{suave}\tableofcontents}
+\newpage
+
+%% ---------------------------------------------------------- previsão ----
+\section{Previsão do modelo}
+
+A curva abaixo mostra o índice de casos esperados para \VAR{f.cidade} nas últimas
+\VAR{serie | length} semanas e a previsão para as próximas \VAR{previsao | length}.
+A faixa sombreada é o intervalo de previsão; a linha tracejada é a média dos anos
+anteriores para a mesma semana.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm, font=\scriptsize]
+  %% grade e eixo Y
+\BLOCK{for t in grafico.yticks}
+  \draw[fio] (0,\VAR{t.y}) -- (\VAR{grafico.largura},\VAR{t.y});
+  \node[anchor=east, text=suave] at (-0.1,\VAR{t.y}) {\VAR{t.rotulo}};
+\BLOCK{endfor}
+  %% faixa do intervalo de previsão
+  \fill[destaque, opacity=0.16] \VAR{grafico.faixa} -- cycle;
+  %% média histórica
+  \draw[suave, line width=0.9pt, dash pattern=on 3pt off 2.5pt] \VAR{grafico.media};
+  %% histórico
+  \draw[destaque, line width=1.6pt, line join=round] \VAR{grafico.historico};
+  %% previsão
+  \draw[destaque, line width=1.6pt, dash pattern=on 5pt off 3pt, line join=round] \VAR{grafico.previsao};
+  %% "hoje"
+  \draw[tinta!60, line width=0.6pt] (\VAR{grafico.hoje_x},0) -- (\VAR{grafico.hoje_x},\VAR{grafico.altura});
+  \node[anchor=south, fill=white, text=tinta, font=\scriptsize\bfseries, inner sep=2pt]
+    at (\VAR{grafico.hoje_x},\VAR{grafico.altura}) {Hoje (SE \VAR{semana})};
+  \fill[destaque] (\VAR{grafico.hoje_x},\VAR{grafico.hoje_y}) circle (2.2pt);
+  %% eixo X
+  \draw[tinta!70] (0,0) -- (\VAR{grafico.largura},0);
+\BLOCK{for t in grafico.xticks}
+  \node[anchor=north, text=suave] at (\VAR{t.x},-0.05) {\VAR{t.rotulo}};
+\BLOCK{endfor}
+  %% legenda
+  \begin{scope}[shift={(0,-0.95)}]
+    \draw[destaque, line width=1.6pt] (0,0) -- (0.6,0); \node[anchor=west] at (0.7,0) {Observado};
+    \draw[destaque, line width=1.6pt, dash pattern=on 5pt off 3pt] (2.6,0) -- (3.2,0);
+      \node[anchor=west] at (3.3,0) {Previsto};
+    \fill[destaque, opacity=0.16] (5.0,-0.12) rectangle (5.6,0.12);
+      \node[anchor=west] at (5.7,0) {Intervalo de previsão};
+    \draw[suave, line width=0.9pt, dash pattern=on 3pt off 2.5pt] (8.9,0) -- (9.5,0);
+      \node[anchor=west] at (9.6,0) {Média histórica};
+  \end{scope}
+\end{tikzpicture}
+\caption{Índice de casos de \VAR{doenca_principal | lower} — observado e previsto}
+\end{figure}
+
+\begin{table}[h]
+  \centering\zebra
+  \begin{tabularx}{\linewidth}{>{\bfseries}C C C C}
+    \linhacab \cab{Semana} & \cab{Índice previsto} & \cab{Intervalo} & \cab{Variação vs. média} \\
+\BLOCK{for p in previsao}
+    SE \VAR{p.semana} & \VAR{p.valor | num} & \VAR{p.inferior | num} -- \VAR{p.superior | num}
+      & \VAR{p.variacao | pct} \\
+\BLOCK{endfor}
+  \end{tabularx}
+  \caption{Previsão semanal para \VAR{f.cidade}/\VAR{f.estado}}
+\end{table}
+
+%% -------------------------------------------------------- indicadores ----
+\section{Indicadores utilizados}
+
+O modelo combina sinais que costumam se mover \emph{antes} das notificações oficiais.
+São indicadores indiretos: sozinhos não confirmam casos, mas juntos ajudam a antecipar
+a tendência.
+
+\BLOCK{if buscas}
+\subsection{Buscas no Google Trends}
+\begin{table}[h]
+  \centering\zebra
+  \begin{tabularx}{\linewidth}{>{\bfseries}L C C}
+    \linhacab \cab{Termo pesquisado} & \cab{Índice atual (0--100)} & \cab{Variação em 4 semanas} \\
+\BLOCK{for b in buscas}
+    \VAR{b.termo} & \VAR{b.indice} & \VAR{b.variacao | pct} \\
+\BLOCK{endfor}
+  \end{tabularx}
+  \caption{Interesse de busca em \VAR{f.estado} (Google Trends)}
+\end{table}
+\BLOCK{endif}
+
+\BLOCK{if vendas}
+\subsection{Vendas de medicamentos na região}
+\begin{table}[h]
+  \centering\zebra
+  \begin{tabularx}{\linewidth}{>{\bfseries}L C C}
+    \linhacab \cab{Categoria} & \cab{vs. semana anterior} & \cab{vs. mesmo período de \VAR{ano - 1}} \\
+\BLOCK{for v in vendas}
+    \VAR{v.categoria} & \VAR{v.variacao_semana | pct} & \VAR{v.variacao_ano | pct} \\
+\BLOCK{endfor}
+  \end{tabularx}
+  \caption{Variação nas vendas (ANVISA/SNGPC e farmácias parceiras)}
+\end{table}
+\BLOCK{endif}
+
+\BLOCK{if clima}
+\subsection{Condições meteorológicas}
+\begin{table}[h]
+  \centering\zebra
+  \begin{tabularx}{\linewidth}{>{\bfseries}L C C C}
+    \linhacab \cab{Indicador} & \cab{Últimas 4 semanas} & \cab{Normal do período} & \cab{Desvio} \\
+    Temperatura média & \VAR{clima.temperatura_media | num} °C & \VAR{clima.temperatura_normal | num} °C
+      & \VAR{(clima.temperatura_media - clima.temperatura_normal) | delta(' °C')} \\
+    Chuva acumulada & \VAR{clima.chuva_mm | num(0)} mm & \VAR{clima.chuva_normal_mm | num(0)} mm
+      & \VAR{(clima.chuva_mm - clima.chuva_normal_mm) | delta(' mm', 0)} \\
+    Umidade relativa & \VAR{clima.umidade | num(0)}\% & \VAR{clima.umidade_normal | num(0)}\%
+      & \VAR{(clima.umidade - clima.umidade_normal) | delta(' p.p.', 0)} \\
+  \end{tabularx}
+  \caption{Clima em \VAR{f.cidade} (INMET). Calor e chuva acima do normal favorecem o \emph{Aedes aegypti}}
+\end{table}
+\BLOCK{endif}
+
+\BLOCK{if historico}
+\subsection{Comparação com anos anteriores}
+\begin{table}[h]
+  \centering\zebra
+  \begin{tabularx}{\linewidth}{>{\bfseries}C C C}
+    \linhacab \cab{Ano} & \cab{Casos notificados (SE \VAR{semana - 3}--\VAR{semana})} & \cab{Variação vs. média} \\
+\BLOCK{for h in historico}
+    \VAR{h.ano} & \VAR{h.casos | inteiro} & \VAR{h.variacao | pct} \\
+\BLOCK{endfor}
+  \end{tabularx}
+  \caption{Notificações de \VAR{doenca_principal | lower} no mesmo período (SINAN)}
+\end{table}
+\BLOCK{endif}
+
+%% ------------------------------------------------------------ estoque ----
+\section{Recomendações de estoque}\label{sec:estoque}
+
+Sugestões calculadas a partir da demanda prevista para as próximas
+\VAR{previsao | length} semanas. Ajuste conforme o giro e o prazo de entrega de cada fornecedor.
+
+\begin{table}[h]
+  \centering\zebra
+  \begin{tabularx}{\linewidth}{>{\bfseries}p{4.4cm} >{\centering\arraybackslash}p{2.3cm} L >{\centering\arraybackslash}p{2.0cm}}
+    \linhacab \cab{Produto} & \cab{Demanda prevista} & \cab{Sugestão} & \cab{Prioridade} \\
+\BLOCK{for r in recomendacoes}
+    \VAR{r.produto} & \VAR{r.variacao_demanda | pct} & \VAR{r.sugestao} & \VAR{r.prioridade | selo_prioridade} \\
+\BLOCK{endfor}
+  \end{tabularx}
+  \caption{Recomendações por produto}
+\end{table}
+
+%% ------------------------------------------------------- metodologia ----
+\section{Metodologia e limitações}
+
+\begin{itemize}[leftmargin=1.2em, itemsep=0.3em, label=\textcolor{destaque}{\textbullet}]
+  \item \textbf{Modelo:} rede neural recorrente (LSTM) treinada com séries semanais de buscas,
+        vendas de medicamentos e clima, calibrada com as notificações do SINAN.
+  \item \textbf{Confiança de \VAR{kpi.confianca}\%:} proporção de semanas em que o valor observado
+        ficou dentro do intervalo previsto na validação do modelo para esta região.
+  \item \textbf{Limitações:} buscas e vendas são indicadores indiretos e podem subir por outros
+        motivos (notícias, campanhas, promoções). Use este relatório como apoio à decisão,
+        junto com o histórico de vendas do próprio estabelecimento.
+  \item \textbf{Fontes:} ANVISA (SNGPC), INMET, Ministério da Saúde (SINAN), Google Trends, IBGE.
+\end{itemize}
+
+\vfill
+{\footnotesize\color{suave}
+Relatório gerado automaticamente pela plataforma VIGIA em \VAR{emitido_em | data} para
+\VAR{f.nome} (CNPJ \VAR{f.cnpj | cnpj}). As informações não substituem os boletins
+epidemiológicos oficiais.\par}
+
+\end{document}
