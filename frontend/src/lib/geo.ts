@@ -32,6 +32,9 @@ function obter<T>(url: string): Promise<T> {
 
 const GEO = 'formato=application/vnd.geo+json&qualidade=minima'
 
+/** Contorno do país (usado para mascarar o resto do mundo). */
+export const malhaBrasil = () => obter<Malha>(`${IBGE}/v3/malhas/paises/BR?${GEO}`)
+
 export const malhaEstados = () =>
   obter<Malha>(`${IBGE}/v3/malhas/paises/BR?${GEO}&intrarregiao=UF`)
 

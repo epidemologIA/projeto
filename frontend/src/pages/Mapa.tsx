@@ -2,14 +2,15 @@ import 'leaflet/dist/leaflet.css'
 
 import type { Feature, Geometry } from 'geojson'
 import L, { type PathOptions } from 'leaflet'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { GeoJSON, MapContainer, Pane, TileLayer, useMap, ZoomControl } from 'react-leaflet'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { GeoJSON, MapContainer, Pane, Polygon, TileLayer, useMap, ZoomControl } from 'react-leaflet'
 import { useSearchParams } from 'react-router-dom'
 import { GraficoSerie } from '../components/Grafico'
 import { Abas, Linha } from '../components/ui'
 import { DOENCAS, type Doenca } from '../config'
 import {
   estados as listarEstados,
+  malhaBrasil,
   malhaEstados,
   malhaMunicipios,
   municipios as listarMunicipios,
@@ -38,8 +39,24 @@ interface Regiao {
 
 // Basemap de satélite (Esri, sem chave), escurecido pela opacidade da camada
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services'
-const TILE_ATTR = 'Imagens &copy; Esri, Maxar, Earthstar Geographics · Malhas: IBGE'
-const RENDERER = L.canvas({ padding: 0.5, tolerance: 2 })
+const TILE_ATTR = 'Imagens &copy; Esri, Maxar, Earthstar Geographics'
+const RENDERER = L.canvas({ padding: 0.3, tolerance: 2 })
+const RENDERER_MASCARA = L.canvas({ padding: 0.3, pane: 'mascara' })
+const LIMITE_RANKING = 60
+
+// Só o Brasil: o mapa não sai deste retângulo e os tiles só são pedidos dentro dele.
+const LIMITES_BRASIL = L.latLngBounds([-34.8, -75.0], [6.5, -28.6])
+const LIMITES_NAVEGACAO = LIMITES_BRASIL.pad(0.15)
+// Retângulo "mundo" da máscara (o contorno do Brasil vira um buraco nele)
+const MUNDO: L.LatLngTuple[] = [
+  [-85, -180],
+  [-85, 180],
+  [85, 180],
+  [85, -180],
+]
+
+type Base = 'satelite' | 'simples'
+const CHAVE_BASE = 'vigia:mapa-base'
 
 export default function Mapa() {
   const [params, setParams] = useSearchParams()
@@ -52,16 +69,36 @@ export default function Mapa() {
   const [tocando, setTocando] = useState(false)
   const [aba, setAba] = useState<Aba>('geral')
   const [municipioSel, setMunicipioSel] = useState<Regiao | null>(null)
+  const [base, setBase] = useState<Base>(() =>
+    localStorage.getItem(CHAVE_BASE) === 'simples' ? 'simples' : 'satelite',
+  )
+  useEffect(() => localStorage.setItem(CHAVE_BASE, base), [base])
 
   const [malhaUF, setMalhaUF] = useState<Malha | null>(null)
   const [infoUF, setInfoUF] = useState<Map<string, EstadoInfo>>(new Map())
   const [malhaMun, setMalhaMun] = useState<Malha | null>(null)
   const [nomesMun, setNomesMun] = useState<Map<string, string>>(new Map())
   const [erroGeo, setErroGeo] = useState(false)
+  const [mascara, setMascara] = useState<L.LatLngTuple[][] | null>(null)
 
   const ultima = ultimaSemana(ano)
 
   // ---- carregamento de malhas ----
+  useEffect(() => {
+    malhaBrasil()
+      .then((m) => {
+        // anel externo de cada polígono do país vira um buraco na máscara
+        const buracos: L.LatLngTuple[][] = []
+        for (const f of m.features) {
+          const g = f.geometry
+          const poligonos = g.type === 'MultiPolygon' ? g.coordinates : g.type === 'Polygon' ? [g.coordinates] : []
+          for (const p of poligonos) buracos.push(p[0].map(([lng, lat]) => [lat, lng] as L.LatLngTuple))
+        }
+        setMascara(buracos)
+      })
+      .catch(() => {})
+  }, [])
+
   useEffect(() => {
     Promise.all([malhaEstados(), listarEstados()])
       .then(([m, info]) => {
@@ -112,11 +149,15 @@ export default function Mapa() {
     () => [...infoUF.values()].find((e) => e.sigla === uf),
     [infoUF, uf],
   )
-  const regiao: Regiao = municipioSel
-    ? municipioSel
-    : estadoAtual
-      ? { id: String(estadoAtual.id), nome: estadoAtual.nome }
-      : { id: 'BR', nome: 'Brasil' }
+  const regiao: Regiao = useMemo(
+    () =>
+      municipioSel
+        ? municipioSel
+        : estadoAtual
+          ? { id: String(estadoAtual.id), nome: estadoAtual.nome }
+          : { id: 'BR', nome: 'Brasil' },
+    [municipioSel, estadoAtual],
+  )
 
   const filhos: Regiao[] = useMemo(() => {
     if (uf && malhaMun) {
@@ -148,6 +189,21 @@ export default function Mapa() {
     }
   }, [doenca, ano, semana, anosComp])
 
+  // O painel lateral acompanha a semana com prioridade baixa: enquanto o slider é
+  // arrastado ou a animação toca, o mapa atualiza primeiro e o painel em seguida.
+  const semanaPainel = useDeferredValue(semana)
+  const varDePainel = useMemo(() => {
+    const cache = new Map<string, number>()
+    return (id: string) => {
+      let v = cache.get(id)
+      if (v === undefined) {
+        v = variacao(id, doenca, ano, semanaPainel, anosComp)
+        cache.set(id, v)
+      }
+      return v
+    }
+  }, [doenca, ano, semanaPainel, anosComp])
+
   const irParaUF = (sigla: string) => {
     const p = new URLSearchParams(params)
     if (sigla) p.set('uf', sigla)
@@ -164,29 +220,40 @@ export default function Mapa() {
     if (uf) setMunicipioSel(r)
     else irParaUF(infoUF.get(r.id)?.sigla ?? '')
   }
+  const refSelecionar = useRef(selecionarFilho)
+  refSelecionar.current = selecionarFilho
+  const onFilho = useCallback((r: Regiao) => refSelecionar.current(r), [])
 
   return (
     <main className="relative h-full overflow-hidden">
       <MapContainer
         center={[-14.5, -53]}
         zoom={4}
-        minZoom={3}
+        minZoom={4}
+        maxBounds={LIMITES_NAVEGACAO}
+        maxBoundsViscosity={1}
         zoomControl={false}
         className="absolute inset-0 z-0"
         attributionControl
         // Canvas em vez de SVG: um único elemento para centenas de municípios
         preferCanvas
         renderer={RENDERER}
+        // sem fade por tile: cada tile que chega viraria uma animação de opacidade
+        fadeAnimation={false}
       >
-        <TileLayer
-          url={`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`}
-          attribution={TILE_ATTR}
-          // escurece via opacidade sobre o fundo preto (filtro CSS repinta a camada a cada quadro)
-          opacity={0.36}
-          maxNativeZoom={17}
-          updateWhenZooming={false}
-          keepBuffer={4}
-        />
+        {base === 'satelite' && (
+          <TileLayer
+            url={`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`}
+            attribution={TILE_ATTR}
+            // escurece via opacidade sobre o fundo preto (filtro CSS repinta a camada a cada quadro)
+            opacity={0.36}
+            maxNativeZoom={17}
+            bounds={LIMITES_BRASIL}
+            updateWhenZooming={false}
+            updateWhenIdle
+            keepBuffer={2}
+          />
+        )}
         {malhaUF && (
           <CamadaRegioes
             key="uf"
@@ -211,16 +278,52 @@ export default function Mapa() {
             onClick={(id) => setMunicipioSel({ id, nome: nomesMun.get(id) ?? id })}
           />
         )}
-        <Pane name="rotulos" style={{ zIndex: 450, pointerEvents: 'none' }}>
-          <TileLayer
-            url={`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`}
-            opacity={0.55}
-            updateWhenZooming={false}
-          />
-        </Pane>
+        {base === 'satelite' && (
+          <Pane name="rotulos" style={{ zIndex: 450, pointerEvents: 'none' }}>
+            <TileLayer
+              url={`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`}
+              opacity={0.55}
+              bounds={LIMITES_BRASIL}
+              updateWhenZooming={false}
+              updateWhenIdle
+            />
+          </Pane>
+        )}
+        {/* máscara: cobre tudo fora do Brasil (acima dos tiles e rótulos, abaixo dos painéis) */}
+        {mascara && (
+          <Pane name="mascara" style={{ zIndex: 460, pointerEvents: 'none' }}>
+            <Polygon
+              positions={[MUNDO, ...mascara]}
+              pathOptions={{ fillColor: '#090c0a', fillOpacity: 1, stroke: true, color: 'rgba(239,237,230,.35)', weight: 1 }}
+              interactive={false}
+              renderer={RENDERER_MASCARA}
+            />
+          </Pane>
+        )}
         <Enquadrar malha={uf ? malhaMun : malhaUF} />
         <ZoomControl position="bottomright" />
       </MapContainer>
+
+      {/* ---------- base do mapa ---------- */}
+      <div className="painel absolute right-4 top-[72px] z-[500] flex p-1 text-[12px] font-medium">
+        {(
+          [
+            ['satelite', 'Satélite'],
+            ['simples', 'Simples'],
+          ] as [Base, string][]
+        ).map(([id, rotulo]) => (
+          <button
+            key={id}
+            onClick={() => setBase(id)}
+            aria-pressed={base === id}
+            className={`rounded-[8px] px-3 py-1.5 transition-colors ${
+              base === id ? 'bg-white/12 text-ink' : 'text-muted hover:text-ink'
+            }`}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
 
       {/* ---------- painel lateral ---------- */}
       <aside className="painel absolute bottom-24 left-4 top-[72px] z-[500] flex w-[360px] flex-col overflow-hidden">
@@ -268,30 +371,19 @@ export default function Mapa() {
               Não foi possível carregar as malhas do IBGE. Verifique a conexão.
             </p>
           )}
-          {aba === 'geral' && (
-            <VisaoGeral
-              regiao={regiao}
-              doenca={doenca}
-              ano={ano}
-              semana={semana}
-              anosComp={anosComp}
-              filhos={filhos}
-              varDe={varDe}
-              onFilho={selecionarFilho}
-            />
-          )}
-          {aba === 'serie' && (
-            <GraficoSerie
-              atual={serie(regiao.id, doenca, ano)}
-              referencia={serieReferencia(regiao.id, doenca, ano, anosComp)}
-              semana={semana}
-              ultima={ultima}
-              anosComparacao={anosComp}
-            />
-          )}
-          {aba === 'ranking' && (
-            <Ranking filhos={filhos} varDe={varDe} onFilho={selecionarFilho} vazio={!!municipioSel} />
-          )}
+          <ConteudoPainel
+            aba={aba}
+            regiao={regiao}
+            doenca={doenca}
+            ano={ano}
+            semana={semanaPainel}
+            ultima={ultima}
+            anosComp={anosComp}
+            filhos={filhos}
+            varDe={varDePainel}
+            onFilho={onFilho}
+            vazio={!!municipioSel}
+          />
         </div>
         <div className="rotulo border-t border-white/10 px-5 py-2.5 text-[10px] text-faint">
           Dados simulados para demonstração · modelo em desenvolvimento
@@ -351,6 +443,61 @@ export default function Mapa() {
 
 // ---------------------------------------------------------------------------
 
+const ConteudoPainel = memo(function ConteudoPainel({
+  aba,
+  regiao,
+  doenca,
+  ano,
+  semana,
+  ultima,
+  anosComp,
+  filhos,
+  varDe,
+  onFilho,
+  vazio,
+}: {
+  aba: Aba
+  regiao: Regiao
+  doenca: Doenca
+  ano: number
+  semana: number
+  ultima: number
+  anosComp: number
+  filhos: Regiao[]
+  varDe: (id: string) => number
+  onFilho: (r: Regiao) => void
+  vazio: boolean
+}) {
+  const atual = useMemo(() => serie(regiao.id, doenca, ano), [regiao.id, doenca, ano])
+  const referencia = useMemo(
+    () => serieReferencia(regiao.id, doenca, ano, anosComp),
+    [regiao.id, doenca, ano, anosComp],
+  )
+  if (aba === 'serie')
+    return (
+      <GraficoSerie
+        atual={atual}
+        referencia={referencia}
+        semana={semana}
+        ultima={ultima}
+        anosComparacao={anosComp}
+      />
+    )
+  if (aba === 'ranking') return <Ranking filhos={filhos} varDe={varDe} onFilho={onFilho} vazio={vazio} />
+  return (
+    <VisaoGeral
+      regiao={regiao}
+      doenca={doenca}
+      ano={ano}
+      semana={semana}
+      anosComp={anosComp}
+      filhos={filhos}
+      varDe={varDe}
+      onFilho={onFilho}
+    />
+  )
+})
+
 function CamadaRegioes({
   malha,
   interativa,
@@ -389,6 +536,7 @@ function CamadaRegioes({
   return (
     <GeoJSON
       data={malha}
+      attribution="Malhas: IBGE"
       style={style as L.StyleFunction}
       interactive={interativa}
       // simplifica os contornos na tela (menos pontos por quadro)
@@ -541,11 +689,14 @@ function Ranking({
   onFilho: (r: Regiao) => void
   vazio: boolean
 }) {
+  const [mostrarTodos, setMostrarTodos] = useState(false)
   if (vazio || !filhos.length)
     return <p className="text-[13px] text-muted">Selecione um estado para ver o ranking dos municípios.</p>
-  const itens = filhos.map((f) => ({ ...f, v: varDe(f.id) })).sort((a, b) => b.v - a.v)
-  const max = Math.max(...itens.map((i) => Math.abs(i.v)), 1)
+  const todos = filhos.map((f) => ({ ...f, v: varDe(f.id) })).sort((a, b) => b.v - a.v)
+  const itens = mostrarTodos ? todos : todos.slice(0, LIMITE_RANKING)
+  const max = Math.max(...todos.map((i) => Math.abs(i.v)), 1)
   return (
+    <>
     <ol className="space-y-1">
       {itens.map((f, i) => (
         <li key={f.id}>
@@ -561,6 +712,12 @@ function Ranking({
         </li>
       ))}
     </ol>
+    {todos.length > LIMITE_RANKING && (
+      <button className="btn-line mt-3 w-full" onClick={() => setMostrarTodos((v) => !v)}>
+        {mostrarTodos ? 'Mostrar menos' : `Mostrar todos (${todos.length})`}
+      </button>
+    )}
+    </>
   )
 }
 
