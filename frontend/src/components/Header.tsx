@@ -85,9 +85,9 @@ export function Header() {
         <NavLink to="/gerenciar" className={linkCls}>
           Gerenciar
         </NavLink>
-        <Link to="/whatsapp/cadastro" className="btn-accent ml-2">
+        <a href={MARCA.whatsapp} target="_blank" rel="noopener noreferrer" className="btn-accent ml-2">
           Receber alertas
-        </Link>
+        </a>
       </nav>
     </header>
   )

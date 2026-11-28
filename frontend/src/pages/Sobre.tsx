@@ -62,7 +62,9 @@ export default function Sobre() {
 
         <div className="mt-16 flex flex-wrap gap-3">
           <Link to="/mapa" className="btn-accent px-5 py-3 text-[14px]">Abrir o mapa</Link>
-          <Link to="/whatsapp/cadastro" className="btn-line px-5 py-3 text-[14px]">Receber alertas</Link>
+          <a href={MARCA.whatsapp} target="_blank" rel="noopener noreferrer" className="btn-line px-5 py-3 text-[14px]">
+            Receber alertas
+          </a>
         </div>
         <p className="rotulo mt-16 text-faint">{MARCA.nome} · {MARCA.slogan}</p>
       </div>

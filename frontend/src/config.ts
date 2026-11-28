@@ -2,6 +2,8 @@
 export const MARCA = {
   nome: 'epidemIA',
   slogan: 'Vigilância antecipada de arboviroses',
+  /** Conversa com o chatbot no WhatsApp */
+  whatsapp: 'https://wa.me/5512991123125',
 }
 
 export type Doenca = 'dengue' | 'chikungunya' | 'zika'
