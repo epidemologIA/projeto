@@ -223,7 +223,7 @@ def _capa(semente: str, nivel: str) -> dict:
     h = hashlib.sha256(semente.encode()).digest()
     cx, cy = 4 + h[0] / 255 * 13, -(1.5 + h[1] / 255 * 4.5)  # centro do "foco"
     forca = {"baixo": 0.35, "estavel": 0.5, "atencao": 0.7, "alerta": 0.85, "surto": 1.0}[nivel]
-    cores = ["claro", "turquesa!55", "turquesa", "ciano", "noturno!80"]
+    cores = ["azulclaro", "verdepastel", "azul!55", "azul", "azulvibrante"]
     pontos = []
     for j in range(16):
         for i in range(27):

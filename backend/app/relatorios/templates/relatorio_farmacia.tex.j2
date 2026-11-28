@@ -37,20 +37,22 @@
 \usepackage[hidelinks]{hyperref}
 
 %% ---------------------------------------------------------------- cores ----
-%% Paleta da marca
-\definecolor{noturno}{HTML}{1C0054}    % Azul Noturno — confiança, seriedade
-\definecolor{ciano}{HTML}{00A6C0}      % Ciano IA — tecnologia, dados
-\definecolor{turquesa}{HTML}{00D3C4}   % Verde-água — saúde, clima (One Health)
-\definecolor{claro}{HTML}{E3F8F8}      % Azul-claro — fundos
+%% Paleta da marca (a mesma do site: frontend/src/tema.ts)
+\definecolor{azulescuro}{HTML}{1B0F47}    % Azul escuro mantido
+\definecolor{azulvibrante}{HTML}{0B2A6B}  % Azul vibrante escuro
+\definecolor{azul}{HTML}{1E6FD9}          % Azul padrão
+\definecolor{verdepastel}{HTML}{BFE3C8}   % Verde pastel
+\definecolor{azulclaro}{HTML}{DCE9F7}     % Azul claro
 %% Papéis no documento
-\colorlet{fundo}{noturno}              % capa
-\colorlet{destaque}{ciano}             % títulos de subseção, gráficos, marcadores
-\colorlet{cabecalho}{noturno}          % cabeçalho das tabelas
-\definecolor{tinta}{HTML}{1A1530}      % texto (noturno quase neutro)
-\definecolor{suave}{HTML}{5F6475}      % texto secundário
-\colorlet{zebraA}{claro}               % linhas das tabelas
-\definecolor{zebraB}{HTML}{C9EEF0}
-\definecolor{fio}{HTML}{DDE5EA}
+\colorlet{fundo}{azulescuro}              % capa
+\colorlet{destaque}{azul}                 % subtítulos, gráfico, marcadores
+\colorlet{cabecalho}{azulvibrante}        % cabeçalho das tabelas
+\colorlet{titulo}{azulescuro}             % títulos de seção
+\definecolor{tinta}{HTML}{1A1A2E}         % texto
+\definecolor{suave}{HTML}{5F6680}         % texto secundário
+\colorlet{zebraA}{azulclaro!55}           % linhas das tabelas
+\colorlet{zebraB}{azulclaro}
+\definecolor{fio}{HTML}{D5DEEA}
 \definecolor{nivelbaixo}{HTML}{3F8F5A}
 \definecolor{nivelestavel}{HTML}{7D7B4F}
 \definecolor{nivelatencao}{HTML}{C98A1F}
@@ -61,7 +63,7 @@
 \color{tinta}
 
 %% -------------------------------------------------------------- títulos ----
-\titleformat{\section}{\LARGE\bfseries\color{noturno}}{\thesection.}{0.45em}{}
+\titleformat{\section}{\LARGE\bfseries\color{titulo}}{\thesection.}{0.45em}{}
 \titlespacing*{\section}{0pt}{1.2em}{0.8em}
 \titleformat{\subsection}{\large\bfseries\color{destaque}}{\thesubsection}{0.5em}{}
 \titlespacing*{\subsection}{0pt}{1.1em}{0.5em}
@@ -101,7 +103,7 @@
 \newcommand{\logo}[2]{% #1 cor do texto, #2 escala
   \begin{tikzpicture}[scale=#2, baseline=-0.6ex]
     \draw[destaque, line width=1.3pt*#2] (0,0) circle (0.30);
-    \draw[turquesa, line width=1.1pt*#2] (0,0) circle (0.17);
+    \draw[verdepastel, line width=1.1pt*#2] (0,0) circle (0.17);
     \fill[destaque] (0,0) circle (0.07);
     \node[anchor=west, text=#1, font=\bfseries\fontsize{14*#2}{14*#2}\selectfont,
           inner sep=0pt] at (0.48,0) {V\,I\,G\,I\,A};
@@ -111,7 +113,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
-\fancyhead[L]{\logo{noturno}{0.9}}
+\fancyhead[L]{\logo{azulvibrante}{0.9}}
 \fancyhead[R]{\small\bfseries\color{destaque}Relatório de Demanda · \VAR{f.cidade}/\VAR{f.estado}}
 \fancyfoot[C]{%
   {\footnotesize\bfseries \thepage\ / \pageref*{LastPage}}\\[0.55em]
@@ -155,13 +157,13 @@
     at ($(current page.south west)+(1.75,0.255*\paperheight)$) {%
       \renewcommand{\arraystretch}{1.55}%
       \begin{tabular}{@{}l@{\hspace{1.4em}}l@{}}
-        \textcolor{turquesa}{\bfseries FARMÁCIA}     & \VAR{f.nome} \\
-        \textcolor{turquesa}{\bfseries CNPJ}         & \VAR{f.cnpj | cnpj} \\
+        \textcolor{verdepastel}{\bfseries FARMÁCIA}     & \VAR{f.nome} \\
+        \textcolor{verdepastel}{\bfseries CNPJ}         & \VAR{f.cnpj | cnpj} \\
 \BLOCK{if macro_regiao}
-        \textcolor{turquesa}{\bfseries REGIÃO}       & \VAR{macro_regiao} \\
+        \textcolor{verdepastel}{\bfseries REGIÃO}       & \VAR{macro_regiao} \\
 \BLOCK{endif}
-        \textcolor{turquesa}{\bfseries EMITIDO EM}   & \VAR{emitido_em | data} \\
-        \textcolor{turquesa}{\bfseries HORIZONTE}    & SE \VAR{previsao[0].semana} a SE \VAR{previsao[-1].semana} \\
+        \textcolor{verdepastel}{\bfseries EMITIDO EM}   & \VAR{emitido_em | data} \\
+        \textcolor{verdepastel}{\bfseries HORIZONTE}    & SE \VAR{previsao[0].semana} a SE \VAR{previsao[-1].semana} \\
       \end{tabular}};
 
   \node[anchor=south west] at ($(current page.south west)+(1.75,1.6)$) {\logo{white}{1.25}};
