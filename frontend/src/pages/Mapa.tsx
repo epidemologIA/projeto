@@ -30,6 +30,7 @@ import {
   ultimaSemana,
   variacao,
 } from '../lib/risco'
+import { alfa, COR } from '../tema'
 
 type Aba = 'geral' | 'serie' | 'ranking'
 interface Regiao {
@@ -294,7 +295,7 @@ export default function Mapa() {
           <Pane name="mascara" style={{ zIndex: 460, pointerEvents: 'none' }}>
             <Polygon
               positions={[MUNDO, ...mascara]}
-              pathOptions={{ fillColor: '#090c0a', fillOpacity: 1, stroke: true, color: 'rgba(239,237,230,.35)', weight: 1 }}
+              pathOptions={{ fillColor: COR.fundo, fillOpacity: 1, stroke: true, color: alfa(COR.azulClaro, 0.4), weight: 1 }}
               interactive={false}
               renderer={RENDERER_MASCARA}
             />
@@ -341,7 +342,7 @@ export default function Mapa() {
                 onClick={() => trocarDoenca(d)}
                 className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
                   d === doenca
-                    ? 'border-accent bg-accent/15 text-accent'
+                    ? 'border-accent bg-accent/15 text-accent-text'
                     : 'border-white/12 text-muted hover:text-ink'
                 }`}
               >
@@ -349,7 +350,7 @@ export default function Mapa() {
               </button>
             ))}
           </div>
-          <div className="rotulo mt-4 text-accent">Análise de {DOENCAS[doenca].nome.toLowerCase()}</div>
+          <div className="rotulo mt-4 text-accent-text">Análise de {DOENCAS[doenca].nome.toLowerCase()}</div>
           <h1 className="mt-1.5 text-[28px] font-light leading-tight">{regiao.nome}</h1>
         </div>
 
@@ -397,7 +398,7 @@ export default function Mapa() {
             if (!tocando && semana >= ultima) setSemana(1)
             setTocando((t) => !t)
           }}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-bg hover:bg-accent-2"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white hover:bg-accent-hover"
           aria-label={tocando ? 'Pausar' : 'Reproduzir evolução'}
         >
           {tocando ? (
@@ -524,7 +525,7 @@ function CamadaRegioes({
       return {
         fillColor: cor,
         fillOpacity: esmaecida ? 0.18 : 0.62,
-        color: sel ? '#f07a45' : 'rgba(239,237,230,.28)',
+        color: sel ? COR.verdePastel : alfa(COR.azulClaro, 0.3),
         weight: sel ? 2.5 : esmaecida ? 0.4 : 0.7,
       }
     },
@@ -546,13 +547,13 @@ function CamadaRegioes({
         layer.bindTooltip(
           () => {
             const v = ref.current.varDe(id)
-            return `<b>${ref.current.nome(id)}</b><br/><span style="color:${nivel(v).cor === NIVEIS[0].cor ? '#9a9d96' : nivel(v).cor}">${nivel(v).rotulo}</span> · ${formatarPct(v)}`
+            return `<b>${ref.current.nome(id)}</b><br/><span style="color:${nivel(v).cor === NIVEIS[0].cor ? COR.textoSuave : nivel(v).cor}">${nivel(v).rotulo}</span> · ${formatarPct(v)}`
           },
           { sticky: true, className: 'tooltip-regiao', direction: 'top', offset: [0, -8] },
         )
         layer.on({
           click: () => ref.current.interativa && ref.current.onClick(id),
-          mouseover: (e) => ref.current.interativa && (e.target as L.Path).setStyle({ weight: 2, color: '#efede6' }),
+          mouseover: (e) => ref.current.interativa && (e.target as L.Path).setStyle({ weight: 2, color: COR.branco }),
           mouseout: (e) => ref.current.interativa && (e.target as L.Path).setStyle(ref.current.style(f as Feature<Geometry, { codarea: string }>)),
         })
       }}
@@ -630,16 +631,16 @@ function VisaoGeral({
   return (
     <div>
       <div className="border-l-2 border-accent pl-4">
-        <div className="text-[46px] font-extralight leading-none text-accent tabular-nums">{formatarPct(v)}</div>
+        <div className="text-[46px] font-extralight leading-none text-accent-text tabular-nums">{formatarPct(v)}</div>
         <p className="mt-2 text-[13px] leading-snug text-ink/90">
           nos sinais de {DOENCAS[doenca].nome.toLowerCase()} em relação à{' '}
           {anosComp === 1 ? 'mesma semana do ano anterior' : `média dos últimos ${anosComp} anos`}
         </p>
         <span
           className="mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
-          style={{ background: `${n.cor}33`, color: n.ordem === 0 ? '#9a9d96' : n.cor }}
+          style={{ background: `${n.cor}33`, color: n.ordem === 0 ? COR.textoSuave : n.cor }}
         >
-          <i className="h-1.5 w-1.5 rounded-full" style={{ background: n.ordem === 0 ? '#9a9d96' : n.cor }} />
+          <i className="h-1.5 w-1.5 rounded-full" style={{ background: n.ordem === 0 ? COR.textoSuave : n.cor }} />
           {n.rotulo}
         </span>
       </div>

@@ -14,7 +14,7 @@ export default function Farmacias() {
       rotulo="Para farmácias"
       titulo={
         <>
-          Antecipe a demanda <span className="text-accent">antes da fila</span> chegar ao balcão.
+          Antecipe a demanda <span className="text-accent-text">antes da fila</span> chegar ao balcão.
         </>
       }
       descricao={

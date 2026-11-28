@@ -1,4 +1,5 @@
 import { SEMANAS } from '../lib/risco'
+import { alfa, COR } from '../tema'
 
 /** Série semanal do ano analisado vs. média histórica, com marcador da semana atual. */
 export function GraficoSerie({
@@ -28,15 +29,15 @@ export function GraficoSerie({
     <figure>
       <svg viewBox={`0 0 ${L} ${A}`} className="w-full" role="img" aria-label="Série semanal">
         {[0.25, 0.5, 0.75].map((f) => (
-          <line key={f} x1={m.l} x2={L - m.r} y1={y(max * f)} y2={y(max * f)} stroke="rgba(255,255,255,.06)" />
+          <line key={f} x1={m.l} x2={L - m.r} y1={y(max * f)} y2={y(max * f)} stroke={alfa(COR.azulClaro, 0.08)} />
         ))}
-        <path d={area} fill="rgba(240,122,69,.14)" />
-        <path d={caminho(referencia)} fill="none" stroke="#9a9d96" strokeWidth="1.3" strokeDasharray="3 3" />
-        <path d={caminho(visivel)} fill="none" stroke="#f07a45" strokeWidth="2" strokeLinejoin="round" />
-        <line x1={x(semana - 1)} x2={x(semana - 1)} y1={m.t} y2={A - m.b} stroke="#efede6" strokeOpacity=".5" />
-        <circle cx={x(semana - 1)} cy={y(atual[semana - 1])} r="3.5" fill="#f07a45" stroke="#090c0a" strokeWidth="1.5" />
+        <path d={area} fill={alfa(COR.azul, 0.22)} />
+        <path d={caminho(referencia)} fill="none" stroke={COR.textoSuave} strokeWidth="1.3" strokeDasharray="3 3" />
+        <path d={caminho(visivel)} fill="none" stroke={COR.azul} strokeWidth="2" strokeLinejoin="round" />
+        <line x1={x(semana - 1)} x2={x(semana - 1)} y1={m.t} y2={A - m.b} stroke={COR.azulClaro} strokeOpacity=".5" />
+        <circle cx={x(semana - 1)} cy={y(atual[semana - 1])} r="3.5" fill={COR.verdePastel} stroke={COR.fundo} strokeWidth="1.5" />
         {[1, 13, 26, 39, 52].map((s) => (
-          <text key={s} x={x(s - 1)} y={A - 6} fill="#5d625c" fontSize="9" textAnchor="middle">
+          <text key={s} x={x(s - 1)} y={A - 6} fill={COR.textoFraco} fontSize="9" textAnchor="middle">
             SE {s}
           </text>
         ))}

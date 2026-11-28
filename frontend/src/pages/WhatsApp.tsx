@@ -22,7 +22,7 @@ export default function WhatsApp() {
       rotulo="Alertas por WhatsApp"
       titulo={
         <>
-          Saiba antes quando <span className="text-accent">a dengue</span> chegar no seu bairro.
+          Saiba antes quando <span className="text-accent-text">a dengue</span> chegar no seu bairro.
         </>
       }
       descricao={

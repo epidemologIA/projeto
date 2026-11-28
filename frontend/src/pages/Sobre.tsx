@@ -11,9 +11,9 @@ export default function Sobre() {
   return (
     <main className="min-h-full px-5 pb-20 pt-28">
       <div className="mx-auto max-w-5xl">
-        <div className="rotulo text-accent">O problema</div>
+        <div className="rotulo text-accent-text">O problema</div>
         <h1 className="mt-4 max-w-4xl text-[40px] font-light leading-[1.1] sm:text-[56px]">
-          O SUS descobre as epidemias de dengue <span className="text-accent">tarde</span>.
+          O SUS descobre as epidemias de dengue <span className="text-accent-text">tarde</span>.
         </h1>
         <p className="mt-6 max-w-2xl text-[17px] leading-relaxed text-muted">
           A notificação leva semanas para se consolidar no SINAN. Quando a curva aparece no boletim, a
@@ -24,7 +24,7 @@ export default function Sobre() {
         <div className="mt-16 grid gap-4 md:grid-cols-3">
           {ETAPAS.map(([n, t, d]) => (
             <div key={n} className="painel p-6">
-              <div className="text-[40px] font-extralight text-accent">{n}</div>
+              <div className="text-[40px] font-extralight text-accent-text">{n}</div>
               <div className="mt-2 text-[20px] font-medium">{t}</div>
               <p className="mt-2 text-[14px] leading-relaxed text-muted">{d}</p>
             </div>
@@ -33,7 +33,7 @@ export default function Sobre() {
 
         <div className="mt-16 grid gap-10 md:grid-cols-2">
           <section>
-            <div className="rotulo text-accent">Por que funciona</div>
+            <div className="rotulo text-accent-text">Por que funciona</div>
             <p className="mt-4 leading-relaxed text-muted">
               Estudos mostram que a venda de medicamentos sem receita acompanha — e às vezes antecede — os
               dados clínicos. Na França, as vendas previram a síndrome gripal com 1 a 3 semanas de
@@ -42,7 +42,7 @@ export default function Sobre() {
             </p>
           </section>
           <section>
-            <div className="rotulo text-accent">Fontes de dados</div>
+            <div className="rotulo text-accent-text">Fontes de dados</div>
             <ul className="mt-4 divide-y divide-white/10 border-y border-white/10 text-[14px]">
               {[
                 ['Vendas em farmácias', 'ANVISA · SNGPC'],

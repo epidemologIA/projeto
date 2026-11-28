@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { MARCA } from '../config'
+import { COR } from '../tema'
 
 export function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2.5" aria-label={`${MARCA.nome} — início`}>
       <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden>
-        <circle cx="16" cy="16" r="13" fill="none" stroke="#f07a45" strokeWidth="2.2" />
-        <circle cx="16" cy="16" r="7.5" fill="none" stroke="#f07a45" strokeOpacity=".45" strokeWidth="2" />
-        <circle cx="16" cy="16" r="3" fill="#f07a45" />
+        <circle cx="16" cy="16" r="13" fill="none" stroke={COR.azul} strokeWidth="2.2" />
+        <circle cx="16" cy="16" r="7.5" fill="none" stroke={COR.verdePastel} strokeOpacity=".8" strokeWidth="2" />
+        <circle cx="16" cy="16" r="3" fill={COR.verdePastel} />
       </svg>
       <span className="text-[19px] font-bold tracking-[0.08em]">{MARCA.nome}</span>
     </Link>

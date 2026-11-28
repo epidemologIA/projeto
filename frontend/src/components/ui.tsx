@@ -87,10 +87,10 @@ export function PaginaFormulario({
   children: ReactNode
 }) {
   return (
-    <main className="min-h-full bg-[radial-gradient(ellipse_at_20%_0%,#18221c_0%,#090c0a_60%)] px-5 pb-16 pt-28">
+    <main className="min-h-full bg-[radial-gradient(ellipse_at_20%_0%,#0b2a6b_0%,#1b0f47_62%)] px-5 pb-16 pt-28">
       <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1fr_520px]">
         <section className="lg:pt-6">
-          <div className="rotulo text-accent">{rotulo}</div>
+          <div className="rotulo text-accent-text">{rotulo}</div>
           <h1 className="mt-4 text-[44px] font-light leading-[1.05] tracking-tight sm:text-[56px]">
             {titulo}
           </h1>

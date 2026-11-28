@@ -87,10 +87,10 @@ export interface Nivel {
 }
 
 export const NIVEIS: Nivel[] = [
-  { rotulo: 'Abaixo do esperado', cor: '#26332c', ordem: 0 },
-  { rotulo: 'Estável', cor: '#5b5a3c', ordem: 1 },
-  { rotulo: 'Atenção', cor: '#c98a2b', ordem: 2 },
-  { rotulo: 'Alerta', cor: '#e2622f', ordem: 3 },
+  { rotulo: 'Abaixo do esperado', cor: '#24417a', ordem: 0 },
+  { rotulo: 'Estável', cor: '#3d7a93', ordem: 1 },
+  { rotulo: 'Atenção', cor: '#e0a526', ordem: 2 },
+  { rotulo: 'Alerta', cor: '#ec6a33', ordem: 3 },
   { rotulo: 'Surto provável', cor: '#e5484d', ordem: 4 },
 ]
 

@@ -48,7 +48,7 @@ export default function Gerenciar() {
   return (
     <main className="min-h-full px-5 pb-16 pt-28">
       <div className="mx-auto max-w-6xl">
-        <div className="rotulo text-accent">Gerenciar</div>
+        <div className="rotulo text-accent-text">Gerenciar</div>
         <h1 className="mt-3 text-[40px] font-light">Doenças e medicamentos monitorados</h1>
         <p className="mt-2 max-w-xl text-muted">
           Associe a cada doença os medicamentos cujas vendas servem de sinal para o modelo.
@@ -87,7 +87,7 @@ export default function Gerenciar() {
                     const assoc = selecionada.medicamentos.some((x) => x.id === m.id)
                     return (
                       <label key={m.id} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-white/5">
-                        <input type="checkbox" className="h-4 w-4 accent-[#f07a45]" checked={assoc} onChange={() => alternar(m, assoc)} />
+                        <input type="checkbox" className="h-4 w-4 accent-[#1e6fd9]" checked={assoc} onChange={() => alternar(m, assoc)} />
                         <span className="text-[14px]">{m.nome}</span>
                       </label>
                     )
@@ -151,7 +151,7 @@ function Lista({
       </form>
       <ul className="mt-3 divide-y divide-white/8">
         {itens.map((i) => (
-          <li key={i.id} className={`group flex items-center gap-2 py-1.5 ${selecionado === i.id ? 'text-accent' : ''}`}>
+          <li key={i.id} className={`group flex items-center gap-2 py-1.5 ${selecionado === i.id ? 'text-accent-text' : ''}`}>
             {editando?.id === i.id ? (
               <form
                 className="flex flex-1 gap-2"
